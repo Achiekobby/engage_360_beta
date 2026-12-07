@@ -676,6 +676,20 @@ export default function CreateCampaignWizard({
     setStep(reviewStep);
   };
 
+  const handleScheduleChange = (patch) => {
+    setForm((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleTestBlast = (recipients) => {
+    setForm((prev) => ({
+      ...prev,
+      lastTestBlast: {
+        recipients,
+        sentAt: new Date().toISOString(),
+      },
+    }));
+  };
+
   const handleCreateCampaign = () => {
     onComplete?.(createCampaignFromForm(form, route, templateId, categoryId));
   };
@@ -733,6 +747,8 @@ export default function CreateCampaignWizard({
           deviceMockup={categoryId === 'promotions'}
           onBack={() => setStep(scanStep)}
           onEdit={() => setStep(1)}
+          onScheduleChange={handleScheduleChange}
+          onTestBlast={handleTestBlast}
           onProceed={handleCreateCampaign}
         />
 

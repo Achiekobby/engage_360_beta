@@ -1,4 +1,5 @@
 import { apiRequest } from '../api/request';
+import { readSessionCache, spacedCustomerGet, writeSessionCache } from './requestCache';
 import { normalizeHeaderName } from '../../utils/contact-import/constants';
 
 export const STANDARD_FIELD_KEYS = ['first_name', 'last_name', 'phone_number'];
@@ -140,7 +141,13 @@ function toChoice(field, key, group) {
     group,
     required: group === 'standard' || Boolean(field?.is_required || field?.required),
     enabled: field?.is_enabled !== false && field?.enabled !== false,
-    selected: field?.is_enabled === true || field?.selected === true,
+    selected:
+      field?.is_enabled === true ||
+      field?.is_enabled === 1 ||
+      field?.is_enabled === '1' ||
+      field?.selected === true ||
+      field?.selected === 1 ||
+      field?.selected === '1',
     sensitive: key === 'religion' || Boolean(field?.sensitive),
     exclusiveWith: exclusiveWith ? normalizeHeaderName(exclusiveWith) : null,
     options,
@@ -199,10 +206,20 @@ export function catalogFromContactFields(payload) {
   };
 }
 
-let contactFieldsCache = null;
-let contactFieldsCachedAt = 0;
+const CONTACT_FIELDS_CACHE_MS = 1000 * 60 * 10;
+const CONTACT_FIELDS_SESSION_KEY = 'contact-fields';
+const storedContactFields = readSessionCache(CONTACT_FIELDS_SESSION_KEY, CONTACT_FIELDS_CACHE_MS);
+
+let contactFieldsCache = storedContactFields?.value || null;
+let contactFieldsCachedAt = storedContactFields?.at || 0;
 let contactFieldsInFlight = null;
-const CONTACT_FIELDS_CACHE_MS = 1000 * 60 * 5;
+
+function rememberContactFields(catalog) {
+  contactFieldsCache = catalog;
+  contactFieldsCachedAt = Date.now();
+  writeSessionCache(CONTACT_FIELDS_SESSION_KEY, catalog);
+  return catalog;
+}
 
 export function fieldsForCustomerForm(catalog) {
   const standard = catalog?.standard?.length ? catalog.standard : STANDARD_FIELDS;
@@ -237,6 +254,7 @@ export function rememberConfiguredContactFields(keys = []) {
   if (!contactFieldsCache) return null;
   contactFieldsCache = markConfiguredContactFields(contactFieldsCache, keys);
   contactFieldsCachedAt = Date.now();
+  writeSessionCache(CONTACT_FIELDS_SESSION_KEY, contactFieldsCache);
   return contactFieldsCache;
 }
 
@@ -248,6 +266,7 @@ export function rememberContactField(field) {
     ...contactFieldsCache,
     custom: [...custom, field],
   };
+  writeSessionCache(CONTACT_FIELDS_SESSION_KEY, contactFieldsCache);
 }
 
 export async function getContactFields({ token, tokenType, force = false } = {}) {
@@ -257,11 +276,13 @@ export async function getContactFields({ token, tokenType, force = false } = {})
   }
   if (!force && contactFieldsInFlight) return contactFieldsInFlight;
 
-  contactFieldsInFlight = apiRequest('/api/contact-fields', { token, tokenType })
-    .then((result) => {
-      contactFieldsCache = catalogFromContactFields(result);
-      contactFieldsCachedAt = Date.now();
-      return contactFieldsCache;
+  contactFieldsInFlight = spacedCustomerGet(() =>
+    apiRequest('/api/contact-fields', { token, tokenType }),
+  )
+    .then((result) => rememberContactFields(catalogFromContactFields(result)))
+    .catch((error) => {
+      if (error?.status === 429 && contactFieldsCache) return contactFieldsCache;
+      throw error;
     })
     .finally(() => {
       contactFieldsInFlight = null;

@@ -276,6 +276,57 @@ export function formatEventTime(value) {
   return EVENT_TIME_OPTIONS.find((option) => option.value === value)?.label || value || '—';
 }
 
+/** Wall-clock parts in Ghana (Africa/Accra), which does not observe daylight saving. */
+export function accraNowParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Accra',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+
+  return Object.fromEntries(parts.map((part) => [part.type, part.value]));
+}
+
+export function accraTodayIso(date = new Date()) {
+  const parts = accraNowParts(date);
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+export function isFutureAccraDateTime(date, time, now = new Date()) {
+  if (!date || !time) return false;
+  const parts = accraNowParts(now);
+  const nowKey = `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+  return `${date}T${time}` > nowKey;
+}
+
+export function validateCampaignSchedule(form) {
+  const errors = {};
+  if (form?.scheduleType !== 'later') return errors;
+
+  if (!form.scheduleDate) {
+    errors.scheduleDate = 'Choose the date this campaign should send.';
+  }
+  if (!form.scheduleTime) {
+    errors.scheduleTime = 'Choose the time this campaign should send.';
+  }
+  if (form.scheduleDate && form.scheduleTime && !isFutureAccraDateTime(form.scheduleDate, form.scheduleTime)) {
+    errors.scheduleTime = 'Pick a Ghana date and time that is still ahead.';
+  }
+
+  return errors;
+}
+
+export function formatScheduleWhen(date, time) {
+  if (!date) return '—';
+  const [year, month, day] = date.split('-');
+  const dateLabel = year && month && day ? `${day}-${month}-${year}` : date;
+  return `${dateLabel} at ${formatEventTime(time)}`;
+}
+
 export function createEmptyEventDetails() {
   return {
     startDate: '',
@@ -1322,7 +1373,11 @@ export function createCampaignFromForm(form, route = 'direct', templateId = null
     id: `campaign-${Date.now()}`,
     name: form.name,
     channel: channelLabel,
-    status: form.scheduleType === 'now' ? 'Active' : 'Scheduled',
+    status: form.scheduleType === 'later' ? 'Scheduled' : 'Active',
+    scheduleType: form.scheduleType === 'later' ? 'later' : 'now',
+    scheduleDate: form.scheduleType === 'later' ? form.scheduleDate || '' : '',
+    scheduleTime: form.scheduleType === 'later' ? form.scheduleTime || '' : '',
+    lastTestBlast: form.lastTestBlast || null,
     audienceReach: formatReachCount(resolvedReach),
     openRate: '—',
     clickRate: '—',
@@ -1363,9 +1418,21 @@ export const CAMPAIGN_CREATED_SUCCESS = {
   actionLabel: 'Track Analytics',
 };
 
+export function getCampaignCreatedSuccess(campaign) {
+  if (campaign?.scheduleType === 'later') {
+    return {
+      title: 'Campaign scheduled',
+      description: `Your campaign will send on ${formatScheduleWhen(campaign.scheduleDate, campaign.scheduleTime)} Ghana time. Nothing goes out to the audience until then.`,
+      actionLabel: 'View campaign',
+    };
+  }
+
+  return CAMPAIGN_CREATED_SUCCESS;
+}
+
 export const TEST_BLAST_SUCCESS = {
-  title: 'Test Blast Successful',
+  title: 'Test blast sent',
   description:
-    'Your test message has been sent successfully and delivered to the selected recipients.',
-  actionLabel: 'Back to Campaign Launch',
+    'The preview went to the contacts you entered. The campaign audience has not been launched or scheduled.',
+  actionLabel: 'Back to campaign',
 };

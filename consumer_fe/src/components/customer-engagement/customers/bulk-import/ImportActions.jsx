@@ -19,6 +19,7 @@ export default function ImportActions({
   onReupload,
   onImport,
   busy = false,
+  showImport = true,
 }) {
   const importing =
     status === IMPORT_STATUSES.UPLOADING || status === IMPORT_STATUSES.PROCESSING;
@@ -90,6 +91,7 @@ export default function ImportActions({
           </button>
         ) : null}
 
+        {showImport ? (
         <button
           type="button"
           onClick={onImport}
@@ -112,6 +114,7 @@ export default function ImportActions({
               ? 'Uploading…'
               : 'Import contacts'}
         </button>
+        ) : null}
       </div>
     </div>
   );

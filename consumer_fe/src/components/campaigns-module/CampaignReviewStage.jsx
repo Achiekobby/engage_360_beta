@@ -1,17 +1,20 @@
 import { useState } from 'react';
-import { ArrowLeft, Eye, ListChecks, Pencil, Rocket, Ticket, X } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Eye, ListChecks, Pencil, Rocket, Send, Ticket, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import CampaignMobilePreview from './CampaignMobilePreview';
 import TestBlastModal from './TestBlastModal';
 import CampaignSuccessModal from './CampaignSuccessModal';
 import PromoVisualPreview from './PromoVisualPreview';
+import { FieldError, FieldLabel, inputClassName } from './WizardFormField';
 import { FormPreview, LEAD_QUESTION_TYPE_META } from './LeadGenerationFormStep';
 import { EventGuestPreview, ticketIncludedItems } from './EventActivationAttachmentStep';
 import { EventQuestionReviewList } from './EventRegistrationFormStep';
 import {
+  accraTodayIso,
   CAMPAIGN_CHANNELS,
   CUSTOMER_CATEGORIES,
   CUSTOMER_COLLECTIONS,
+  EVENT_TIME_OPTIONS,
   formatEventTime,
   formatReachCount,
   getCtaDestinationType,
@@ -20,6 +23,7 @@ import {
   resolvePreferredReach,
   SEGMENTATION_FILTER_TYPES,
   TEST_BLAST_SUCCESS,
+  validateCampaignSchedule,
 } from './campaignsData';
 
 function SectionTitle({ children }) {
@@ -190,11 +194,15 @@ export default function CampaignReviewStage({
   onBack,
   onEdit,
   onProceed,
+  onScheduleChange,
   onTestBlast,
 }) {
   const [customerViewOpen, setCustomerViewOpen] = useState(false);
   const [showTestBlast, setShowTestBlast] = useState(false);
   const [testBlastSuccessOpen, setTestBlastSuccessOpen] = useState(false);
+  const [testedCount, setTestedCount] = useState(0);
+  const [scheduleErrors, setScheduleErrors] = useState({});
+  const isScheduledLater = form.scheduleType === 'later';
 
   const channelLabel =
     CAMPAIGN_CHANNELS.find((item) => item.id === form.channel)?.label || form.channel;
@@ -220,8 +228,37 @@ export default function CampaignReviewStage({
       ? 'Customer Management (Internal)'
       : 'External';
 
+  const handleScheduleType = (scheduleType) => {
+    setScheduleErrors({});
+    onScheduleChange?.({
+      scheduleType,
+      ...(scheduleType === 'now' ? { scheduleDate: '', scheduleTime: '' } : {}),
+    });
+  };
+
+  const handleScheduleField = (key, value) => {
+    setScheduleErrors((prev) => {
+      if (!prev[key] && !prev.scheduleTime) return prev;
+      const next = { ...prev };
+      delete next[key];
+      delete next.scheduleTime;
+      return next;
+    });
+    onScheduleChange?.({ [key]: value });
+  };
+
+  const handleLaunch = () => {
+    const nextErrors = validateCampaignSchedule(form);
+    if (Object.keys(nextErrors).length > 0) {
+      setScheduleErrors(nextErrors);
+      return;
+    }
+    onProceed?.();
+  };
+
   const handleTestBlastProceed = (contacts) => {
     onTestBlast?.(contacts);
+    setTestedCount(contacts.length);
     setShowTestBlast(false);
     setTestBlastSuccessOpen(true);
   };
@@ -549,24 +586,107 @@ export default function CampaignReviewStage({
               </div>
             </div>
           </section>
+
+          <section>
+            <SectionTitle>When to send</SectionTitle>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => handleScheduleType('now')}
+                className={clsx(
+                  'cursor-pointer rounded-sm border px-4 py-3 text-left transition-colors',
+                  !isScheduledLater
+                    ? 'border-primary bg-[#F7F8FF]'
+                    : 'border-[#E4E4E7] bg-white hover:border-primary/30',
+                )}
+              >
+                <span className="flex items-center gap-2 text-sm font-semibold text-[#0B1354]">
+                  <Send className="h-4 w-4 text-primary" strokeWidth={2} />
+                  Send now
+                </span>
+                <span className="mt-1 block text-xs leading-relaxed text-[#717171]">
+                  The audience receives this as soon as you launch.
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleScheduleType('later')}
+                className={clsx(
+                  'cursor-pointer rounded-sm border px-4 py-3 text-left transition-colors',
+                  isScheduledLater
+                    ? 'border-primary bg-[#F7F8FF]'
+                    : 'border-[#E4E4E7] bg-white hover:border-primary/30',
+                )}
+              >
+                <span className="flex items-center gap-2 text-sm font-semibold text-[#0B1354]">
+                  <CalendarClock className="h-4 w-4 text-primary" strokeWidth={2} />
+                  Schedule for later
+                </span>
+                <span className="mt-1 block text-xs leading-relaxed text-[#717171]">
+                  Pick a future date and time in Ghana. Nothing sends until then.
+                </span>
+              </button>
+            </div>
+
+            {isScheduledLater ? (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <FieldLabel htmlFor="campaign-schedule-date">Send date</FieldLabel>
+                  <input
+                    id="campaign-schedule-date"
+                    type="date"
+                    min={accraTodayIso()}
+                    value={form.scheduleDate || ''}
+                    onChange={(event) => handleScheduleField('scheduleDate', event.target.value)}
+                    className={inputClassName(scheduleErrors.scheduleDate)}
+                    aria-invalid={Boolean(scheduleErrors.scheduleDate)}
+                  />
+                  <FieldError message={scheduleErrors.scheduleDate} />
+                </div>
+                <div>
+                  <FieldLabel htmlFor="campaign-schedule-time">Send time (Ghana)</FieldLabel>
+                  <select
+                    id="campaign-schedule-time"
+                    value={form.scheduleTime || ''}
+                    onChange={(event) => handleScheduleField('scheduleTime', event.target.value)}
+                    className={clsx(inputClassName(scheduleErrors.scheduleTime), 'cursor-pointer')}
+                    aria-invalid={Boolean(scheduleErrors.scheduleTime)}
+                  >
+                    <option value="">Choose a time</option>
+                    {EVENT_TIME_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <FieldError message={scheduleErrors.scheduleTime} />
+                </div>
+              </div>
+            ) : null}
+          </section>
         </div>
 
         <div className="border-t border-[#F0F2F7] px-5 py-5 sm:px-8">
+          <p className="mb-3 text-xs leading-relaxed text-[#717171]">
+            {form.lastTestBlast?.recipients?.length
+              ? `Last test went to ${form.lastTestBlast.recipients.length} contact${form.lastTestBlast.recipients.length === 1 ? '' : 's'}. The audience is still unsent.`
+              : 'A test blast sends a preview to the contacts you enter. It does not launch or schedule the campaign.'}
+          </p>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <button
               type="button"
               onClick={() => setShowTestBlast(true)}
               className="cursor-pointer rounded-sm border border-primary px-8 py-3 text-sm font-semibold text-primary transition-colors hover:bg-[#F7F8FF]"
             >
-              Test Blast
+              Test blast
             </button>
 
             <button
               type="button"
-              onClick={onProceed}
+              onClick={handleLaunch}
               className="cursor-pointer rounded-sm bg-primary px-8 py-3 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(58,16,205,0.28)] transition-all hover:bg-[#320EB8] sm:ml-auto"
             >
-              Proceed to Launch
+              {isScheduledLater ? 'Schedule campaign' : 'Launch now'}
             </button>
           </div>
 
@@ -605,6 +725,11 @@ export default function CampaignReviewStage({
         onAction={closeTestBlastSuccess}
         variant="test-blast"
         {...TEST_BLAST_SUCCESS}
+        description={
+          testedCount > 0
+            ? `Sent to ${testedCount} contact${testedCount === 1 ? '' : 's'}. This was a test only, so the audience has not been launched or scheduled.`
+            : TEST_BLAST_SUCCESS.description
+        }
       />
     </div>
   );

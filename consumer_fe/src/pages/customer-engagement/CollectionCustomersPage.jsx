@@ -176,15 +176,18 @@ export default function CollectionCustomersPage() {
       fileSizeLabel: '—',
     };
 
+    queryClient.setQueryData(
+      [...COLLECTION_UPLOADS_QUERY_KEY, String(collectionId), token || 'guest'],
+      (current) => {
+        const list = Array.isArray(current) ? current : [];
+        if (list.some((item) => String(item.id) === String(created.id))) return list;
+        return [created, ...list];
+      },
+    );
     await invalidateCollectionUploads(queryClient, collectionId);
     if (uploadStatus === 'completed' || uploadStatus === 'partial') {
       await invalidateCollectionContacts(queryClient, collectionId);
     }
-
-    goToContacts(
-      { uploadId: created.id },
-      { upload: created, importedCount: created.successCount },
-    );
   };
 
   if (!collection) {

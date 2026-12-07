@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { FolderOpen } from 'lucide-react';
+import { FolderOpen, Plus } from 'lucide-react';
+import BulkUploadCustomersButton from './BulkUploadCustomersButton';
 import PageBackButton from './PageBackButton';
 
 export default function ContactsPageHeader({
@@ -7,6 +8,8 @@ export default function ContactsPageHeader({
   totalContacts = 0,
   uploadLabel = null,
   fromUploads = false,
+  onAddContact,
+  onBulkUpload,
 }) {
   const navigate = useNavigate();
 
@@ -34,23 +37,27 @@ export default function ContactsPageHeader({
         aria-hidden="true"
       />
 
-      <div className="relative flex flex-col gap-5 px-5 py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-6 lg:px-6 lg:py-6">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#717171]">
-            <FolderOpen className="h-3.5 w-3.5 text-primary" strokeWidth={2} />
-            {collection?.category ? <span>{collection.category}</span> : null}
+      <div className="relative flex flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6 xl:flex-row xl:items-center xl:justify-between xl:gap-8">
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#717171]">
+            <FolderOpen className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={2} />
+            {collection?.category ? (
+              <span className="max-w-full truncate">{collection.category}</span>
+            ) : null}
             {collection?.category ? (
               <span className="text-[#D4D4D8]" aria-hidden="true">
                 /
               </span>
             ) : null}
-            <span className="text-primary">{collection?.name || 'Collection'}</span>
+            <span className="max-w-full truncate text-primary" title={collection?.name || 'Collection'}>
+              {collection?.name || 'Collection'}
+            </span>
           </div>
 
           <h1 className="mt-2 text-xl font-bold tracking-tight text-[#0B1354] sm:text-2xl">
             Contacts
           </h1>
-          <p className="mt-1.5 text-sm text-[#717171] sm:text-base">
+          <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-[#717171] sm:text-base">
             Manage, search and review your contacts
             {collection?.name ? (
               <>
@@ -61,7 +68,13 @@ export default function ContactsPageHeader({
             {uploadLabel ? (
               <>
                 {' '}
-                from <span className="font-semibold text-[#0B1354]">{uploadLabel}</span>
+                from{' '}
+                <span
+                  className="inline-block max-w-[8.5rem] truncate align-bottom font-semibold text-[#0B1354] sm:max-w-[12rem] lg:max-w-[16rem]"
+                  title={uploadLabel}
+                >
+                  {uploadLabel}
+                </span>
               </>
             ) : null}
             .
@@ -74,8 +87,24 @@ export default function ContactsPageHeader({
           ) : null}
         </div>
 
-        <div className="flex w-full flex-row flex-wrap items-center gap-2 sm:justify-end lg:w-auto">
-          <PageBackButton onClick={goBack} detail={fromUploads ? 'Uploads' : 'Collections'} />
+        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 xl:flex xl:w-auto xl:shrink-0 xl:items-stretch xl:justify-end">
+          <PageBackButton
+            onClick={goBack}
+            detail={fromUploads ? 'Uploads' : 'Collections'}
+            className="h-full !w-full xl:!w-fit"
+          />
+          <button
+            type="button"
+            onClick={onAddContact}
+            className="inline-flex h-full min-h-[3.25rem] w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(58,16,205,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#320EB8] hover:shadow-[0_8px_24px_rgba(58,16,205,0.32)] xl:w-auto"
+          >
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={2.5} />
+            Add contact
+          </button>
+          <BulkUploadCustomersButton
+            onClick={onBulkUpload}
+            className="w-full sm:col-span-2 xl:col-span-1 xl:w-auto"
+          />
         </div>
       </div>
     </header>

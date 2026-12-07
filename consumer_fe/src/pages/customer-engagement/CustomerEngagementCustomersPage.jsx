@@ -12,6 +12,7 @@ import CreateCustomerCategoryDrawer from '../../components/customer-engagement/c
 import AddCollectionDrawer from '../../components/customer-engagement/customers/AddCollectionDrawer';
 import ActionConfirmModal from '../../components/customer-engagement/customers/ActionConfirmModal';
 import OnboardCustomerDrawer from '../../components/customer-engagement/customers/OnboardCustomerDrawer';
+import { readCollectionColumns } from '../../services/customer-engagement/collectionColumns';
 import SuccessModal, {
   CATEGORY_CREATED_SUCCESS,
   COLLECTION_CREATED_SUCCESS,
@@ -41,6 +42,7 @@ import {
 } from '../../hooks/useCustomerCategories';
 import {
   CATEGORY_COLLECTIONS_QUERY_KEY,
+  useAllCollections,
   useCategoryCollections,
 } from '../../hooks/useCategoryCollections';
 import {
@@ -52,13 +54,31 @@ import {
   COLLECTION_UPLOADS_QUERY_KEY,
   listCollectionUploads,
 } from '../../services/customer-engagement/contactImport';
-import {
-  addContact,
-  countContactsAcrossUploads,
-} from '../../services/customer-engagement/contacts';
+import { addContact, listCollectionContacts } from '../../services/customer-engagement/contacts';
 import { invalidateCollectionUploads } from '../../hooks/useCollectionUploads';
 import { useAppDispatch } from '../../store/hooks';
 import { notifyError, notifySuccess } from '../../utils/toast';
+
+function growthFromCreatedAt(values) {
+  const now = new Date();
+  const currentStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const previousStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  let currentMonth = 0;
+  let previousMonth = 0;
+
+  values.forEach((value) => {
+    const created = new Date(value);
+    if (Number.isNaN(created.getTime())) return;
+    if (created >= currentStart) currentMonth += 1;
+    else if (created >= previousStart && created < currentStart) previousMonth += 1;
+  });
+
+  const growthRate = previousMonth <= 0
+    ? (currentMonth > 0 ? 100 : 0)
+    : ((currentMonth - previousMonth) / previousMonth) * 100;
+
+  return { currentMonth, previousMonth, growthRate };
+}
 
 export default function CustomerEngagementCustomersPage() {
   const navigate = useNavigate();
@@ -124,7 +144,7 @@ export default function CustomerEngagementCustomersPage() {
   const uploadedContactCountKey = collectionsWithFiles.map((collection) => String(collection.id)).join(',');
 
   const uploadedContactCounts = useQuery({
-    queryKey: ['upload-contact-counts', String(activeCategoryId || 'none'), uploadedContactCountKey, token || 'guest'],
+    queryKey: ['upload-file-counts', String(activeCategoryId || 'none'), uploadedContactCountKey, token || 'guest'],
     enabled: Boolean(token && activeCategory && uploadedContactCountKey),
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 30,
@@ -140,9 +160,9 @@ export default function CustomerEngagementCustomersPage() {
           staleTime: 1000 * 60 * 5,
           queryFn: () => listCollectionUploads(collection.id, { token, tokenType }),
         });
-        counts[String(collection.id)] = await countContactsAcrossUploads(
-          (uploads || []).map((upload) => upload.id),
-          { token, tokenType },
+        counts[String(collection.id)] = (uploads || []).reduce(
+          (sum, upload) => sum + (Number(upload.successCount) || 0),
+          0,
         );
       }
       return counts;
@@ -164,41 +184,108 @@ export default function CustomerEngagementCustomersPage() {
   }, [categories, collections.length, activeCategoryId]);
 
   const { statistics } = useContactStatistics();
+  const { collections: allCollections, isLoading: allCollectionsLoading } = useAllCollections(categories);
+  const libraryReady = Boolean(token) && !categoriesLoading && (categories.length === 0 || !allCollectionsLoading);
+  const libraryKey = allCollections.map((collection) => String(collection.id)).join(',');
 
-  const refreshStatistics = () => invalidateContactStatistics(queryClient);
+  const libraryStats = useQuery({
+    queryKey: ['customer-library-stats', libraryKey, token || 'guest'],
+    enabled: libraryReady,
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 30,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+    queryFn: async () => {
+      let uploadFiles = 0;
+      const createdAt = [];
+      let growthReady = true;
+
+      for (const collection of allCollections) {
+        if (!collection?.id) continue;
+
+        try {
+          const uploads = await queryClient.fetchQuery({
+            queryKey: [...COLLECTION_UPLOADS_QUERY_KEY, String(collection.id), token || 'guest'],
+            staleTime: 1000 * 60 * 5,
+            queryFn: () => listCollectionUploads(collection.id, { token, tokenType }),
+          });
+          uploadFiles += Number.isFinite(uploads?.total) ? uploads.total : (uploads || []).length;
+        } catch (uploadError) {
+          if (uploadError?.status === 429) break;
+        }
+
+        if (!(Number(collection.customersCountRaw) > 0)) continue;
+
+        try {
+          const pageSize = 100;
+          let page = 1;
+          let totalPages = 1;
+          do {
+            const result = await listCollectionContacts(collection.id, {
+              page,
+              pageSize,
+              token,
+              tokenType,
+            });
+            (result?.data || []).forEach((contact) => {
+              if (contact.createdAt) createdAt.push(contact.createdAt);
+            });
+            totalPages = result?.meta?.totalPages || 1;
+            page += 1;
+          } while (page <= totalPages && page <= 10);
+        } catch (contactError) {
+          growthReady = false;
+          if (contactError?.status === 429) break;
+        }
+      }
+
+      return {
+        uploadFiles,
+        growth: growthReady ? growthFromCreatedAt(createdAt) : null,
+      };
+    },
+  });
+
+  const refreshStatistics = () => Promise.all([
+    invalidateContactStatistics(queryClient),
+    queryClient.invalidateQueries({ queryKey: ['customer-library-stats'] }),
+  ]);
 
   const pageMetrics = useMemo(() => {
-    const growth = statistics?.growth;
+    const categoriesReady = categories.length > 0 || (Boolean(token) && !categoriesLoading && !isError);
+    const filesReady = libraryReady && !libraryStats.isPending && !libraryStats.isError;
+    const growth = libraryStats.data?.growth;
     const growthRate = growth?.growthRate;
-    const growthValue =
-      growthRate == null || Number.isNaN(growthRate)
-        ? '—'
-        : `${Number.isInteger(growthRate) ? growthRate : growthRate.toFixed(1)}%`;
+    const growthValue = growthRate == null || Number.isNaN(growthRate)
+      ? '—'
+      : `${Number.isInteger(growthRate) ? growthRate : growthRate.toFixed(1)}%`;
     const count = (value) => (statistics ? Number(value || 0).toLocaleString() : '—');
 
     return CUSTOMERS_PAGE_METRICS.map((metric) => {
       if (metric.id === 'categories') {
         return {
           ...metric,
-          value: count(statistics?.totalCategories),
+          value: categoriesReady ? categories.length.toLocaleString() : '—',
           change: null,
-          hint: 'All categories',
+          hint: categoriesReady ? 'All categories' : 'Loading…',
         };
       }
       if (metric.id === 'files') {
         return {
           ...metric,
-          value: count(statistics?.totalCollections),
+          value: filesReady ? Number(libraryStats.data?.uploadFiles || 0).toLocaleString() : '—',
           change: null,
-          hint: 'All collections',
+          hint: filesReady ? 'All uploads' : 'Loading…',
         };
       }
       if (metric.id === 'growth') {
         return {
           ...metric,
-          value: statistics ? growthValue : '—',
+          value: filesReady && growth ? growthValue : '—',
           change: null,
-          hint: statistics ? `${growth?.currentMonth || 0} this month` : 'Monthly',
+          hint: !filesReady ? 'Loading…' : growth ? `${growth.currentMonth || 0} this month` : 'Monthly',
         };
       }
       if (metric.id === 'total') {
@@ -206,12 +293,22 @@ export default function CustomerEngagementCustomersPage() {
           ...metric,
           value: count(statistics?.totalContacts),
           change: null,
-          hint: 'All contacts',
+          hint: statistics ? 'All contacts' : 'Loading…',
         };
       }
       return { ...metric, change: null };
     });
-  }, [statistics]);
+  }, [
+    categories.length,
+    categoriesLoading,
+    isError,
+    token,
+    libraryReady,
+    libraryStats.data,
+    libraryStats.isError,
+    libraryStats.isPending,
+    statistics,
+  ]);
 
   const filteredCategories = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -885,6 +982,18 @@ export default function CustomerEngagementCustomersPage() {
         isOpen={Boolean(customerCollection)}
         onClose={() => setCustomerCollection(null)}
         onSubmit={handleAddCollectionCustomer}
+        includedFieldKeys={readCollectionColumns(customerCollection?.id)}
+        onOpenBulkUpload={
+          customerCollection
+            ? () => {
+                const collection = customerCollection;
+                setCustomerCollection(null);
+                navigate(`/customer-engagement/customers/${collection.id}`, {
+                  state: { collection, categoryId: collection.categoryId, openBulkImport: true },
+                });
+              }
+            : undefined
+        }
         contextLabel={customerCollection?.name || ''}
       />
 

@@ -3,8 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import CreateCampaignWizard from '../../components/campaigns-module/CreateCampaignWizard';
 import CampaignSuccessModal from '../../components/campaigns-module/CampaignSuccessModal';
 import {
-  CAMPAIGN_CREATED_SUCCESS,
   CAMPAIGNS_BASE,
+  getCampaignCreatedSuccess,
   getTemplateById,
 } from '../../components/campaigns-module/campaignsData';
 import { getCategoryLabel } from '../../components/campaigns-module/smsTemplateLibraryData';
@@ -134,7 +134,7 @@ export default function CreateCampaignPage() {
       <CampaignSuccessModal
         isOpen={successOpen}
         onClose={goToAnalytics}
-        {...CAMPAIGN_CREATED_SUCCESS}
+        {...getCampaignCreatedSuccess(createdCampaign)}
         onAction={goToAnalytics}
         variant="launch"
       />

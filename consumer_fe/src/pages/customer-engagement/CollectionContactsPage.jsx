@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Trash2 } from 'lucide-react';
+import { Bell, BellOff, Trash2 } from 'lucide-react';
+
+function contactIsDnd(customer) {
+  if (!customer) return false;
+  if (typeof customer.isDnd === 'boolean') return customer.isDnd;
+  return customer.isActive === false;
+}
 import { Reveal } from '../../components/motion';
 import { CUSTOMER_COLLECTIONS } from '../../components/customer-engagement/customers/customersData';
 import { normalizeSegment } from '../../components/customer-engagement/customers/collectionCustomersData';
 import { useContactFields } from '../../hooks/useContactFields';
 import {
-  STANDARD_FIELD_KEYS,
-  fieldsForCustomerForm,
-} from '../../services/customer-engagement/contactFields';
+  attributeKeysFromContacts,
+  columnsForKeys,
+  readCollectionColumns,
+  rememberCollectionColumns,
+} from '../../services/customer-engagement/collectionColumns';
 import ContactsPageHeader from '../../components/customer-engagement/customers/ContactsPageHeader';
 import ContactsFiltersBar from '../../components/customer-engagement/customers/ContactsFiltersBar';
 import ContactsEmptyState from '../../components/customer-engagement/customers/ContactsEmptyState';
 import ContactsTableSkeleton from '../../components/customer-engagement/customers/ContactsTableSkeleton';
-import CustomersDataTable from '../../components/customer-engagement/customers/CustomersDataTable';
+import CustomersDataTable, {
+  contactFieldValue,
+} from '../../components/customer-engagement/customers/CustomersDataTable';
 import CustomersPagination from '../../components/customer-engagement/customers/CustomersPagination';
 import OnboardCustomerDrawer, {
   contactFromFormValues,
@@ -27,14 +37,18 @@ import {
   addContact,
   deleteContact,
   readCategoryName,
+  setContactDoNotDisturb,
+  setContactTag,
   updateContact,
 } from '../../services/customer-engagement/contacts';
+import { useContactTags } from '../../hooks/useContactTags';
 import {
   invalidateCollectionContacts,
   useCollectionContacts,
   useCollectionContactsClient,
 } from '../../hooks/useCollectionContacts';
 import { invalidateContactStatistics } from '../../hooks/useContactStatistics';
+import { useCollectionUploads } from '../../hooks/useCollectionUploads';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { notifyError, notifySuccess } from '../../utils/toast';
 
@@ -59,6 +73,7 @@ export default function CollectionContactsPage() {
   const dispatch = useAppDispatch();
   const token = useAppSelector((state) => state.auth.user?.token);
   const tokenType = useAppSelector((state) => state.auth.user?.tokenType) || 'Bearer';
+  const { tags, isLoading: tagsLoading, isError: tagsFailed } = useContactTags();
   const queryClient = useCollectionContactsClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -97,6 +112,8 @@ export default function CollectionContactsPage() {
   const [successModal, setSuccessModal] = useState(null);
   const [deleteSelectedOpen, setDeleteSelectedOpen] = useState(false);
   const [contactToDelete, setContactToDelete] = useState(null);
+  const [contactToSilence, setContactToSilence] = useState(null);
+  const [isSettingDnd, setIsSettingDnd] = useState(false);
   const [isDeletingContact, setIsDeletingContact] = useState(false);
   const [removedIds, setRemovedIds] = useState([]);
   const [isDeletingSelected, setIsDeletingSelected] = useState(false);
@@ -127,19 +144,36 @@ export default function CollectionContactsPage() {
     refetch,
   } = useCollectionContacts(collectionId, filters);
 
-  const contactFields = useContactFields(true);
-  const extraColumns = useMemo(() => {
-    const seen = new Set(STANDARD_FIELD_KEYS);
-    return fieldsForCustomerForm({
-      standard: contactFields.standard,
-      recommended: contactFields.recommended,
-      custom: contactFields.custom,
-    }).filter((field) => {
-      if (!field?.key || seen.has(field.key)) return false;
-      seen.add(field.key);
-      return true;
+  const { uploads } = useCollectionUploads(collectionId);
+  const [collectionColumnKeys, setCollectionColumnKeys] = useState(() =>
+    readCollectionColumns(collectionId),
+  );
+
+  useEffect(() => {
+    setCollectionColumnKeys(readCollectionColumns(collectionId));
+  }, [collectionId]);
+
+  useEffect(() => {
+    if (!collectionId || isInitialLoading) return;
+    const observed = attributeKeysFromContacts(fetchedContacts);
+    if (!observed.length) return;
+    setCollectionColumnKeys((current) => {
+      const merged = [...new Set([...current, ...observed])].sort();
+      if (merged.join('|') === current.join('|')) return current;
+      rememberCollectionColumns(collectionId, merged);
+      return merged;
     });
-  }, [contactFields.custom, contactFields.recommended, contactFields.standard]);
+  }, [collectionId, fetchedContacts, isInitialLoading]);
+
+  const contactFields = useContactFields(collectionColumnKeys.length > 0);
+  const extraColumns = useMemo(
+    () =>
+      columnsForKeys(collectionColumnKeys, {
+        recommended: contactFields.recommended,
+        custom: contactFields.custom,
+      }),
+    [collectionColumnKeys, contactFields.custom, contactFields.recommended],
+  );
 
   const categoryName = readCategoryName(collection?.category);
 
@@ -157,13 +191,25 @@ export default function CollectionContactsPage() {
             collectionName:
               readCategoryName(withOverride.collectionName) ||
               (collection?.name && collection.name !== 'Collection' ? collection.name : ''),
-            segment: normalizeSegment(withOverride.segment),
+            customerTag: withOverride.customerTag || '',
+            segment: normalizeSegment(withOverride.customerTag || withOverride.segment),
           };
         }),
     [categoryName, collection?.name, fetchedContacts, localOverrides, removedIds],
   );
 
-  const uploadLabel = location.state?.upload?.fileName || null;
+  const manualContactsNeedDetails = useMemo(
+    () =>
+      extraColumns.length > 0 &&
+      customers.some(
+        (customer) =>
+          !customer.uploadId &&
+          extraColumns.some((column) => !contactFieldValue(customer, column.key)),
+      ),
+    [customers, extraColumns],
+  );
+
+  const uploadLabel = uploadId ? location.state?.upload?.fileName || null : null;
 
   const updateParams = useCallback(
     (patch, { replace = false } = {}) => {
@@ -179,7 +225,18 @@ export default function CollectionContactsPage() {
 
   const goToImport = () => {
     navigate(`/customer-engagement/customers/${collectionId}`, {
-      state: { collection, categoryId: collection?.categoryId, openBulkImport: true },
+      state: {
+        collection: {
+          ...collection,
+          fileCount: Math.max(Number(collection?.fileCount) || 0, uploads.length),
+          customersCountRaw: Math.max(
+            Number(collection?.customersCountRaw) || 0,
+            Number(total) || 0,
+          ),
+        },
+        categoryId: collection?.categoryId,
+        openBulkImport: true,
+      },
     });
   };
 
@@ -237,32 +294,48 @@ export default function CollectionContactsPage() {
     }
   };
 
-  const handleToggleActive = async (customer) => {
+  const applyDoNotDisturb = async (customer, isDnd) => {
+    if (!customer?.id) return false;
     if (!token) {
       dispatch(notifyError('Sign in to update a contact.', { title: 'Contact not updated' }));
-      return;
+      return false;
     }
-    const isActive = customer.isActive === false ? 1 : 0;
     try {
-      const result = await updateContact(customer.id, { is_active: isActive }, { token, tokenType });
-      applyContactPatch(customer.id, { isActive: isActive === 1 });
+      const result = await setContactDoNotDisturb(customer.id, isDnd, { token, tokenType });
+      applyContactPatch(customer.id, { isActive: !isDnd, isDnd });
       await invalidateCollectionContacts(queryClient, collectionId);
       dispatch(
         notifySuccess(
           result?.message ||
-            (isActive
-              ? 'Do not disturb cleared for this contact.'
-              : 'Contact set to Do not disturb.'),
-          { title: isActive ? 'Do not disturb cleared' : 'Do not disturb' },
+            (isDnd
+              ? 'Contact set to Do not disturb.'
+              : 'This contact can now be reached.'),
+          { title: isDnd ? 'Do not disturb' : 'Contact reachable' },
         ),
       );
+      return true;
     } catch (updateError) {
       dispatch(
         notifyError(updateError?.message || 'Could not update this contact.', {
           title: 'Contact not updated',
         }),
       );
+      return false;
     }
+  };
+
+  const handleToggleActive = (customer) => {
+    if (!customer?.id) return;
+    setContactToSilence(customer);
+  };
+
+  const handleConfirmDoNotDisturb = async () => {
+    if (!contactToSilence || isSettingDnd) return;
+    const alreadyDnd = contactIsDnd(contactToSilence);
+    setIsSettingDnd(true);
+    const saved = await applyDoNotDisturb(contactToSilence, !alreadyDnd);
+    setIsSettingDnd(false);
+    if (saved) setContactToSilence(null);
   };
 
   const handleConfirmDeleteContact = async () => {
@@ -298,13 +371,31 @@ export default function CollectionContactsPage() {
     }
   };
 
-  const handleSegmentChange = (customer, segment) => {
-    setLocalOverrides((prev) => ({
-      ...prev,
-      [customer.id]: { ...(prev[customer.id] || {}), segment },
-    }));
-    if (viewCustomer?.id === customer.id) {
-      setViewCustomer((prev) => (prev ? { ...prev, segment } : prev));
+  const handleSegmentChange = async (customer, customerTag) => {
+    if (!customer?.id) return;
+    const tag = tags.find((item) => item.value === customerTag);
+    if (!tag) {
+      dispatch(notifyError('Choose one of the accepted contact tags.', { title: 'Tag not applied' }));
+      return;
+    }
+    if (!token) {
+      dispatch(notifyError('Sign in to update a contact.', { title: 'Tag not applied' }));
+      return;
+    }
+
+    try {
+      const result = await setContactTag(customer.id, tag.value, { token, tokenType });
+      applyContactPatch(customer.id, { customerTag: tag.value, segment: tag.label });
+      await invalidateCollectionContacts(queryClient, collectionId);
+      dispatch(
+        notifySuccess(result?.message || 'Contact tag updated.', { title: 'Tag updated' }),
+      );
+    } catch (tagError) {
+      dispatch(
+        notifyError(tagError?.message || 'Could not update this contact tag.', {
+          title: 'Tag not applied',
+        }),
+      );
     }
   };
 
@@ -333,6 +424,7 @@ export default function CollectionContactsPage() {
       );
       await invalidateCollectionContacts(queryClient, collectionId);
       await invalidateContactStatistics(queryClient);
+      if (uploadId) updateParams({ uploadId: '', page: 1 });
       setOnboardOpen(false);
       setEditCustomer(null);
       setSuccessModal('onboard');
@@ -365,6 +457,7 @@ export default function CollectionContactsPage() {
     }
   };
 
+  const clearingDnd = contactIsDnd(contactToSilence);
   const hasActiveFilters = Boolean(search || gender || locationFilter || uploadId);
   const showEmptyNoContacts =
     !isInitialLoading && !isError && total === 0 && !hasActiveFilters;
@@ -395,6 +488,12 @@ export default function CollectionContactsPage() {
           totalContacts={isInitialLoading ? null : total}
           uploadLabel={uploadLabel}
           fromUploads={Boolean(location.state?.fromUploads || uploadId)}
+          onAddContact={() => {
+            setEditCustomer(null);
+            if (uploadId) updateParams({ uploadId: '', page: 1 });
+            setOnboardOpen(true);
+          }}
+          onBulkUpload={goToImport}
         />
       </Reveal>
 
@@ -536,7 +635,14 @@ export default function CollectionContactsPage() {
             </button>
           </div>
         ) : showTable ? (
-          <CustomersDataTable
+          <div className="space-y-3">
+            {manualContactsNeedDetails ? (
+              <div className="rounded-sm border border-[#F5D9A8] bg-[#FFF8EB] px-4 py-3 text-sm leading-relaxed text-[#92400E]">
+                Some contacts were added from the form before this collection had a bulk upload.
+                Their extra columns are empty. Edit a contact if you want to fill those in.
+              </div>
+            ) : null}
+            <CustomersDataTable
             customers={customers}
             extraColumns={extraColumns}
             selectedIds={selectedIds}
@@ -550,6 +656,9 @@ export default function CollectionContactsPage() {
             onSegmentChange={handleSegmentChange}
             onDelete={setContactToDelete}
             onToggleActive={handleToggleActive}
+            tags={tags}
+            tagsLoading={tagsLoading}
+            tagsError={tagsFailed ? 'Could not load tags' : ''}
             footer={
               <CustomersPagination
                 currentPage={page}
@@ -561,6 +670,7 @@ export default function CollectionContactsPage() {
               />
             }
           />
+          </div>
         ) : null}
       </Reveal>
 
@@ -572,7 +682,9 @@ export default function CollectionContactsPage() {
         }}
         onSubmit={handleSubmitCustomer}
         initialData={editCustomer}
-        uploadId={uploadId || null}
+        uploadId={editCustomer ? uploadId || null : null}
+        includedFieldKeys={collectionColumnKeys}
+        onOpenBulkUpload={goToImport}
         contextLabel={uploadLabel || collection?.name || ''}
       />
 
@@ -585,6 +697,33 @@ export default function CollectionContactsPage() {
           setEditCustomer(customer);
           setOnboardOpen(true);
         }}
+      />
+
+      <ActionConfirmModal
+        isOpen={Boolean(contactToSilence)}
+        onClose={() => {
+          if (isSettingDnd) return;
+          setContactToSilence(null);
+        }}
+        onConfirm={handleConfirmDoNotDisturb}
+        icon={clearingDnd ? Bell : BellOff}
+        tone={clearingDnd ? 'primary' : 'warning'}
+        title={clearingDnd ? 'Make this contact reachable?' : 'Set this contact to Do not disturb?'}
+        description={
+          clearingDnd
+            ? 'The contact stays in this collection. Outreach to this number can resume.'
+            : 'The contact stays in this collection. Outreach to this number is paused until you make them reachable again.'
+        }
+        isLoading={isSettingDnd}
+        entityLabel={contactToSilence?.fullName}
+        entityMeta={contactToSilence?.phone}
+        warning={
+          clearingDnd
+            ? 'You can set Do not disturb again from the same action menu.'
+            : 'You can make them reachable again from the same action menu.'
+        }
+        confirmLabel={clearingDnd ? 'Make reachable' : 'Set to Do not disturb'}
+        cancelLabel={clearingDnd ? 'Leave on Do not disturb' : 'Keep reachable'}
       />
 
       <ActionConfirmModal

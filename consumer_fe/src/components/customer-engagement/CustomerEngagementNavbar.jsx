@@ -10,7 +10,7 @@ import {
   CUSTOMER_ENGAGEMENT_NAV,
 } from './customerEngagementNavData';
 
-function NavItem({ label, path, end, mobile = false, onNavigate }) {
+function NavItem({ label, path, end, comingSoon = false, mobile = false, onNavigate }) {
   return (
     <NavLink
       to={path}
@@ -27,7 +27,16 @@ function NavItem({ label, path, end, mobile = false, onNavigate }) {
         )
       }
     >
-      {label}
+      {comingSoon ? (
+        <span className="inline-flex flex-col items-start leading-none">
+          <span>{label}</span>
+          <span className="mt-1 text-[10px] font-medium tracking-wide text-white/55">
+            Coming soon
+          </span>
+        </span>
+      ) : (
+        label
+      )}
     </NavLink>
   );
 }
@@ -69,8 +78,8 @@ export default function CustomerEngagementNavbar() {
           className="hidden min-w-0 flex-1 items-center justify-center gap-8 lg:flex xl:gap-10"
           aria-label="Customer engagement navigation"
         >
-          {CUSTOMER_ENGAGEMENT_NAV.map(({ label, path, end }) => (
-            <NavItem key={path} label={label} path={path} end={end} />
+          {CUSTOMER_ENGAGEMENT_NAV.map(({ label, path, end, comingSoon }) => (
+            <NavItem key={path} label={label} path={path} end={end} comingSoon={comingSoon} />
           ))}
         </nav>
 
@@ -100,12 +109,13 @@ export default function CustomerEngagementNavbar() {
             aria-label="Customer engagement navigation"
           >
             <div className="mx-auto flex w-full max-w-8xl flex-col px-3 py-2 sm:px-5">
-              {CUSTOMER_ENGAGEMENT_NAV.map(({ label, path, end }) => (
+              {CUSTOMER_ENGAGEMENT_NAV.map(({ label, path, end, comingSoon }) => (
                 <NavItem
                   key={path}
                   label={label}
                   path={path}
                   end={end}
+                  comingSoon={comingSoon}
                   mobile
                   onNavigate={() => setOpen(false)}
                 />

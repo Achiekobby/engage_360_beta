@@ -19,10 +19,7 @@ export function useContactFields(enabled = true) {
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    retry: (failureCount, error) => {
-      if (error?.status === 429) return false;
-      return failureCount < 1;
-    },
+    retry: false,
   });
 
   // Only use the static fallback when the request failed. A successful empty

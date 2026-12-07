@@ -1,4 +1,10 @@
 import { apiRequest } from '../api/request';
+import {
+  clearSessionCache,
+  readSessionCache,
+  spacedCustomerGet,
+  writeSessionCache,
+} from './requestCache';
 
 /**
  * Contacts for one upload: GET /api/contacts/uploads/{upload_id}/contacts.
@@ -69,6 +75,14 @@ function readIsActive(value) {
   return Boolean(value);
 }
 
+function readDoNotDisturb(item) {
+  const value = item?.is_dnd ?? item?.isDnd;
+  if (value != null && value !== '') {
+    return value === true || value === 1 || value === '1' || value === 'true';
+  }
+  return !readIsActive(item?.is_active);
+}
+
 function formatContactDate(value) {
   if (!value) return '';
   const date = new Date(value);
@@ -88,6 +102,8 @@ export function mapContactFromApi(item = {}, collectionId) {
     ...attributes,
     ...(item.custom_fields || item.customFields || {}),
   };
+  const isDnd = readDoNotDisturb(item);
+  const createdAt = item.created_at || item.createdAt || item.registered_at || item.registeredAt || '';
   const firstName = String(item.first_name || item.firstName || customFields.first_name || '').trim();
   const lastName = String(item.last_name || item.lastName || customFields.last_name || '').trim();
   const fullName =
@@ -98,7 +114,7 @@ export function mapContactFromApi(item = {}, collectionId) {
   const phone = item.phone_number || item.phone || customFields.phone_number || '';
 
   return {
-    id: item.id || `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: item.id ? String(item.id) : `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     fullName,
     firstName,
     lastName,
@@ -110,17 +126,17 @@ export function mapContactFromApi(item = {}, collectionId) {
     location: item.location || customFields.residential_location || customFields.location || '',
     category: readContactCategory(item, customFields),
     subCategory: item.sub_category || item.subCategory || '',
-    segment:
-      item.segment || item.customer_segment || customFields.customer_type || customFields.segment || '',
-    registeredAt:
-      formatContactDate(item.registeredAt || item.registered_at || item.created_at || '') ||
-      new Date().toLocaleString('en-GB'),
+    customerTag: String(item.customer_tag || item.customerTag || '').trim(),
+    segment: item.customer_tag || item.customerTag || item.segment || item.customer_segment || '',
+    createdAt,
+    registeredAt: formatContactDate(createdAt),
     customerSince: item.customer_since || item.customerSince || '',
     whatsapp: item.whatsapp || phone,
     imageUrl: item.image_url || item.imageUrl || null,
     notes: Array.isArray(item.notes) ? item.notes : [],
     custom_fields: customFields,
-    isActive: readIsActive(item.is_active),
+    isDnd,
+    isActive: !isDnd,
     collectionId: String(item.collection_id || item.collectionId || collectionId || ''),
     collectionName: readCollectionName(item),
     uploadId: item.contact_file_id || item.upload_id || item.uploadId || null,
@@ -168,11 +184,45 @@ function contactsMeta(pagination = {}, { page, pageSize, total }) {
   };
 }
 
-function contactRowsFrom(result) {
-  if (Array.isArray(result?.data)) return result.data;
-  if (Array.isArray(result?.data?.contacts)) return result.data.contacts;
-  if (Array.isArray(result?.data?.data)) return result.data.data;
+function isContactRecord(item) {
+  return Boolean(
+    item &&
+      typeof item === 'object' &&
+      !Array.isArray(item) &&
+      (item.id || item.phone_number || item.first_name),
+  );
+}
+
+function rowsFromValue(value, depth = 0) {
+  if (depth > 4 || value == null) return [];
+  if (Array.isArray(value)) {
+    const direct = value.filter(isContactRecord);
+    const nested = value.flatMap((item) =>
+      isContactRecord(item) ? [] : rowsFromValue(item, depth + 1),
+    );
+    if (direct.length >= nested.length && direct.length) return direct;
+    if (nested.length) return nested;
+    return direct;
+  }
+  if (typeof value !== 'object') return [];
+
+  const preferred = value.contacts ?? value.items ?? value.results ?? value.data;
+  const nested =
+    preferred != null && preferred !== value ? rowsFromValue(preferred, depth + 1) : [];
+  const siblings = Object.entries(value)
+    .filter(([key]) => !['contacts', 'items', 'results', 'data', 'meta', 'pagination', 'links'].includes(key))
+    .map(([, item]) => item)
+    .filter(isContactRecord);
+
+  if (nested.length > siblings.length) return nested;
+  if (siblings.length) return siblings;
+  if (nested.length) return nested;
+  if (isContactRecord(value)) return [value];
   return [];
+}
+
+function contactRowsFrom(result) {
+  return rowsFromValue(result?.data ?? result);
 }
 
 function contactListParams({ page, pageSize, search, gender, location }) {
@@ -189,21 +239,12 @@ function contactListParams({ page, pageSize, search, gender, location }) {
 
 const contactListCache = new Map();
 const contactListInFlight = new Map();
-const CONTACT_LIST_CACHE_MS = 15000;
-
-function wait(ms) {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
-  });
-}
-
-const uploadContactCountCache = new Map();
-const uploadContactCountInFlight = new Map();
-const UPLOAD_CONTACT_COUNT_CACHE_MS = 1000 * 60 * 5;
+const CONTACT_LIST_CACHE_MS = 1000 * 60 * 5;
+let contactListLimitedUntil = 0;
 
 export function clearContactListCache() {
   contactListCache.clear();
-  uploadContactCountCache.clear();
+  clearSessionCache('contact-list:');
 }
 
 function contactListResult(result, collectionId, { page, pageSize }) {
@@ -219,24 +260,41 @@ function contactListResult(result, collectionId, { page, pageSize }) {
 }
 
 async function fetchContactList(path, { token, tokenType, collectionId, page, pageSize, fresh = false }) {
+  const now = Date.now();
+  const cached = contactListCache.get(path);
+
+  if (!fresh && cached && now - cached.at < CONTACT_LIST_CACHE_MS) return cached.value;
   if (!fresh) {
-    const cached = contactListCache.get(path);
-    if (cached && Date.now() - cached.at < CONTACT_LIST_CACHE_MS) return cached.value;
-    if (contactListInFlight.has(path)) return contactListInFlight.get(path);
+    const stored = readSessionCache(`contact-list:${path}`, CONTACT_LIST_CACHE_MS);
+    if (stored) {
+      contactListCache.set(path, stored);
+      return stored.value;
+    }
+  }
+  if (contactListInFlight.has(path)) return contactListInFlight.get(path);
+  if (now < contactListLimitedUntil) {
+    if (cached) return cached.value;
+    const error = new Error('Too many contact requests. Wait a moment and try again.');
+    error.status = 429;
+    throw error;
   }
 
   const request = (async () => {
     let result;
     try {
-      result = await apiRequest(path, { token, tokenType });
+      result = await spacedCustomerGet(() => apiRequest(path, { token, tokenType }));
     } catch (error) {
-      if (error?.status !== 429) throw error;
-      await wait(error.retryAfterMs || 30000);
-      result = await apiRequest(path, { token, tokenType });
+      if (error?.status === 429) {
+        contactListLimitedUntil = Date.now() + (error.retryAfterMs || 60000);
+        if (cached) return cached.value;
+      }
+      throw error;
     }
 
     const value = contactListResult(result, collectionId, { page, pageSize });
-    contactListCache.set(path, { at: Date.now(), value });
+    const entry = { at: Date.now(), value };
+    contactListCache.set(path, entry);
+    writeSessionCache(`contact-list:${path}`, value);
     return value;
   })().finally(() => {
     contactListInFlight.delete(path);
@@ -339,50 +397,13 @@ export async function queryCollectionContacts(collectionId, filters = {}) {
   return listCollectionContacts(collectionId, filters);
 }
 
-/** How many contacts are currently listed under one upload file. One request, then cached. */
-export async function countContactsForUpload(uploadId, { token, tokenType } = {}) {
-  if (!uploadId) return 0;
-  const key = String(uploadId);
-  const cached = uploadContactCountCache.get(key);
-  if (cached && Date.now() - cached.at < UPLOAD_CONTACT_COUNT_CACHE_MS) return cached.count;
-  if (uploadContactCountInFlight.has(key)) return uploadContactCountInFlight.get(key);
-
-  const request = (async () => {
-    const result = await listUploadContacts(uploadId, {
-      page: 1,
-      pageSize: 100,
-      token,
-      tokenType,
-    });
-    const rows = result?.data?.length || 0;
-    const reported = Number(result?.meta?.total);
-    const count = Number.isFinite(reported) && reported >= rows ? reported : rows;
-    uploadContactCountCache.set(key, { at: Date.now(), count });
-    return count;
-  })().finally(() => {
-    uploadContactCountInFlight.delete(key);
-  });
-
-  uploadContactCountInFlight.set(key, request);
-  return request;
-}
-
-/** Contacts found under each upload, counted once per upload list. */
-export async function countContactsAcrossUploads(uploadIds, { token, tokenType } = {}) {
-  let count = 0;
-  for (const uploadId of uploadIds || []) {
-    count += await countContactsForUpload(uploadId, { token, tokenType });
-  }
-  return count;
-}
-
 /**
- * DELETE /api/contacts/{contact_id}
+ * DELETE /api/delete-contact/{contact_id}
  */
 export async function deleteContact(contactId, { token, tokenType } = {}) {
   if (!contactId) throw new Error('Missing contact id.');
   if (!token) throw new Error('Sign in to delete a contact.');
-  return apiRequest(`/api/contacts/${encodeURIComponent(contactId)}`, {
+  return apiRequest(`/api/delete-contact/${encodeURIComponent(contactId)}`, {
     method: 'DELETE',
     token,
     tokenType,
@@ -397,25 +418,90 @@ function contactAttributeValue(value) {
 }
 
 /**
+ * PATCH /api/contacts/{contact_id}/dnd
+ */
+export async function setContactDoNotDisturb(contactId, isDnd, { token, tokenType } = {}) {
+  if (!contactId) throw new Error('Missing contact id.');
+  if (!token) throw new Error('Sign in to update a contact.');
+  return apiRequest(`/api/contacts/${encodeURIComponent(contactId)}/dnd`, {
+    method: 'PATCH',
+    token,
+    tokenType,
+    body: { is_dnd: Boolean(isDnd) },
+  });
+}
+
+/**
+ * GET /api/contacts/tags
+ */
+const CONTACT_TAGS_CACHE_MS = 1000 * 60 * 30;
+const CONTACT_TAGS_SESSION_KEY = 'contact-tags';
+const storedContactTags = readSessionCache(CONTACT_TAGS_SESSION_KEY, CONTACT_TAGS_CACHE_MS);
+let contactTagsCache = storedContactTags?.value || null;
+let contactTagsCachedAt = storedContactTags?.at || 0;
+let contactTagsInFlight = null;
+
+function contactTagsFrom(result) {
+  const rows = Array.isArray(result?.data) ? result.data : [];
+  return rows
+    .map((item) => ({
+      value: String(item?.value || '').trim(),
+      label: String(item?.label || item?.value || '').trim(),
+    }))
+    .filter((item) => item.value && item.label);
+}
+
+export async function getContactTags({ token, tokenType } = {}) {
+  if (!token) throw new Error('Sign in to view contact tags.');
+  const now = Date.now();
+  if (contactTagsCache && now - contactTagsCachedAt < CONTACT_TAGS_CACHE_MS) {
+    return contactTagsCache;
+  }
+  if (contactTagsInFlight) return contactTagsInFlight;
+
+  contactTagsInFlight = spacedCustomerGet(() =>
+    apiRequest('/api/contacts/tags', { token, tokenType }),
+  )
+    .then((result) => {
+      contactTagsCache = contactTagsFrom(result);
+      contactTagsCachedAt = Date.now();
+      writeSessionCache(CONTACT_TAGS_SESSION_KEY, contactTagsCache);
+      return contactTagsCache;
+    })
+    .catch((error) => {
+      if (error?.status === 429 && contactTagsCache) return contactTagsCache;
+      throw error;
+    })
+    .finally(() => {
+      contactTagsInFlight = null;
+    });
+
+  return contactTagsInFlight;
+}
+
+/**
+ * PATCH /api/contacts/{contact_id}/tag
+ */
+export async function setContactTag(contactId, customerTag, { token, tokenType } = {}) {
+  if (!contactId) throw new Error('Missing contact id.');
+  if (!token) throw new Error('Sign in to update a contact.');
+  const tag = String(customerTag || '').trim();
+  if (!tag) throw new Error('Choose a contact tag.');
+  return apiRequest(`/api/contacts/${encodeURIComponent(contactId)}/tag`, {
+    method: 'PATCH',
+    token,
+    tokenType,
+    body: { customer_tag: tag },
+  });
+}
+
+/**
  * PATCH /api/contacts/{contact_id}
  * Profile updates send first_name, last_name, phone_number, and other fields in attributes.
- * A status change sends is_active as 1 or 0.
  */
 export async function updateContact(contactId, payload = {}, { token, tokenType } = {}) {
   if (!contactId) throw new Error('Missing contact id.');
   if (!token) throw new Error('Sign in to update a contact.');
-
-  const keys = Object.keys(payload);
-  const statusOnly = keys.length > 0 && keys.every((key) => key === 'is_active');
-  if (statusOnly) {
-    const isActive = payload.is_active === true || payload.is_active === 1 || payload.is_active === '1';
-    return apiRequest(`/api/contacts/${encodeURIComponent(contactId)}`, {
-      method: 'PATCH',
-      token,
-      tokenType,
-      body: { is_active: isActive ? 1 : 0 },
-    });
-  }
 
   const body = {};
   if (payload.first_name != null) body.first_name = String(payload.first_name).trim();
@@ -437,6 +523,9 @@ export async function updateContact(contactId, payload = {}, { token, tokenType 
       CONTACT_CORE_KEYS.has(key) ||
       key === 'attributes' ||
       key === 'is_active' ||
+      key === 'is_dnd' ||
+      key === 'customer_tag' ||
+      key === 'customerTag' ||
       key === 'collection_id' ||
       key === 'collectionId' ||
       key === 'contact_file_id' ||
@@ -449,11 +538,6 @@ export async function updateContact(contactId, payload = {}, { token, tokenType 
     attributes[key] = contactAttributeValue(value);
   });
   if (Object.keys(attributes).length) body.attributes = attributes;
-
-  if (Object.prototype.hasOwnProperty.call(payload, 'is_active')) {
-    const isActive = payload.is_active === true || payload.is_active === 1 || payload.is_active === '1';
-    body.is_active = isActive ? 1 : 0;
-  }
 
   return apiRequest(`/api/contacts/${encodeURIComponent(contactId)}`, {
     method: 'PATCH',
@@ -496,10 +580,24 @@ export async function addContact(payload = {}, { token, tokenType } = {}) {
 
 export const COLLECTION_CONTACTS_QUERY_KEY = ['collection-contacts'];
 export const CONTACT_STATISTICS_QUERY_KEY = ['contact-statistics', 'rate'];
+export const CONTACT_DEMOGRAPHICS_QUERY_KEY = ['contact-demographics'];
+export const CONTACT_AGE_LOCATION_QUERY_KEY = ['contact-age-location-statistics'];
+export const CONTACT_TAG_STATISTICS_QUERY_KEY = ['contact-tag-statistics'];
 
 function readCount(value) {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
+}
+
+function readStatCount(entry) {
+  if (entry && typeof entry === 'object') return readCount(entry.count);
+  return readCount(entry);
+}
+
+function readChange(value) {
+  if (value == null || String(value).trim() === '') return null;
+  const parsed = Number(String(value).replace(/%/g, '').trim());
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 /** Prefer the API rate. When it is null, derive it from this month and last month. */
@@ -523,11 +621,18 @@ export async function getContactStatistics({ token, tokenType } = {}) {
   const growth = data.customer_growth && typeof data.customer_growth === 'object' ? data.customer_growth : {};
   const currentMonth = readCount(growth.current_month);
   const previousMonth = readCount(growth.previous_month);
+  const totalCustomers = data.total_customers != null
+    ? readStatCount(data.total_customers)
+    : readCount(data.total_contacts);
 
   return {
+    totalCustomers,
+    newCustomers: readStatCount(data.new_customers),
+    activeCustomers: readStatCount(data.active_customers),
+    inactiveCustomers: readStatCount(data.inactive_customers),
     totalCategories: readCount(data.total_categories),
     totalCollections: readCount(data.total_collections),
-    totalContacts: readCount(data.total_contacts),
+    totalContacts: totalCustomers,
     growth: {
       currentMonth,
       previousMonth,
@@ -535,4 +640,54 @@ export async function getContactStatistics({ token, tokenType } = {}) {
       period: growth.period || 'monthly',
     },
   };
+}
+
+function normalizeDemographicSeries(entry) {
+  if (!Array.isArray(entry)) return [];
+  return entry.flatMap((item) => {
+    const label = item?.label == null ? '' : String(item.label).trim();
+    if (!label) return [];
+    return [{ label, value: readStatCount(item.count) }];
+  });
+}
+
+export async function getContactDemographics({ token, tokenType } = {}) {
+  if (!token) throw new Error('Sign in to view customer demographics.');
+  const result = await spacedCustomerGet(() =>
+    apiRequest('/api/contacts/demographics', { token, tokenType }),
+  );
+  const data = result?.data && typeof result.data === 'object' ? result.data : {};
+
+  return {
+    region: normalizeDemographicSeries(data.customers_by_region),
+    gender: normalizeDemographicSeries(data.customers_by_gender),
+  };
+}
+
+export async function getContactAgeLocationStatistics({ token, tokenType } = {}) {
+  if (!token) throw new Error('Sign in to view age and location statistics.');
+  const result = await spacedCustomerGet(() =>
+    apiRequest('/api/contacts/age-location-statistics', { token, tokenType }),
+  );
+  const data = result?.data && typeof result.data === 'object' ? result.data : {};
+
+  return {
+    age: normalizeDemographicSeries(data.customers_by_age_group),
+    location: normalizeDemographicSeries(data.customers_by_location),
+  };
+}
+
+export async function getContactTagStatistics({ token, tokenType } = {}) {
+  if (!token) throw new Error('Sign in to view customer tag statistics.');
+  const result = await spacedCustomerGet(() =>
+    apiRequest('/api/contacts/tag-statistics', { token, tokenType }),
+  );
+  const data = result?.data && typeof result.data === 'object' ? result.data : {};
+  const tags = Array.isArray(data.customer_tags) ? data.customer_tags : [];
+
+  return tags.flatMap((item) => {
+    const value = item?.value == null ? '' : String(item.value).trim();
+    if (!value) return [];
+    return [{ value, count: readStatCount(item.count), change: readChange(item.change) }];
+  });
 }

@@ -1,13 +1,41 @@
 import { motion } from 'framer-motion';
 import { MapPin, Trophy } from 'lucide-react';
 
+const PLACEHOLDER_WIDTHS = ['92%', '68%', '48%', '32%', '22%'];
+
 function formatTotal(items) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
-  return `${total}k`;
+  return total.toLocaleString();
+}
+
+function RankChartFigure() {
+  return (
+    <div className="flex flex-1 flex-col gap-4" aria-hidden="true">
+      <div className="flex flex-col gap-4">
+        {PLACEHOLDER_WIDTHS.map((width, index) => (
+          <div key={width}>
+            <div className="mb-2 flex items-center gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-[#E4E4E7] text-sm font-bold text-[#A1A1AA]">
+                {index + 1}
+              </span>
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                <span className="h-3 w-28 max-w-[45%] rounded-sm bg-[#E4E4E7]" />
+                <span className="h-3 w-10 rounded-sm bg-[#E4E4E7]" />
+              </div>
+            </div>
+            <div className="ml-11 h-3 overflow-hidden rounded-sm bg-[#F0F2F7]">
+              <div className="h-full rounded-sm bg-[#D4D4D8]" style={{ width }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export default function HorizontalRankChart({ title, items }) {
-  const maxValue = Math.max(...items.map((item) => item.value));
+  const hasItems = items.length > 0;
+  const maxValue = Math.max(0, ...items.map((item) => item.value));
   const total = items.reduce((sum, item) => sum + item.value, 0);
   const sorted = [...items].sort((a, b) => b.value - a.value);
   const topLabel = sorted[0]?.label;
@@ -16,16 +44,24 @@ export default function HorizontalRankChart({ title, items }) {
     <article className="group flex h-full flex-col overflow-hidden rounded-sm border border-[#EEF0F4] bg-white shadow-[0_4px_20px_rgba(11,19,84,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#E4E4E7] hover:shadow-[0_10px_28px_rgba(11,19,84,0.08)]">
       <div className="flex items-center justify-between gap-3 border-b border-[#F0F2F7] px-5 py-4 sm:px-6">
         <h3 className="text-lg font-bold text-[#0B1354]">{title}</h3>
-        <span className="inline-flex items-center gap-1.5 rounded-sm bg-[#F7F8FF] px-2.5 py-1.5 text-sm font-semibold text-primary ring-1 ring-primary/10">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-sm font-semibold ring-1 ${
+            hasItems
+              ? 'bg-[#F7F8FF] text-primary ring-primary/10'
+              : 'bg-[#F4F4F5] text-[#A1A1AA] ring-[#E4E4E7]'
+          }`}
+        >
           <MapPin className="h-3.5 w-3.5" strokeWidth={2.5} />
-          {formatTotal(items)} total
+          {hasItems ? `${formatTotal(items)} total` : '0 total'}
         </span>
       </div>
 
       <div className="flex flex-1 flex-col gap-4 p-5 sm:p-6">
+        {hasItems ? null : <RankChartFigure />}
         {sorted.map(({ label, value, display }, index) => {
-          const width = `${(value / maxValue) * 100}%`;
-          const pct = Math.round((value / total) * 100);
+          const width = maxValue ? `${(value / maxValue) * 100}%` : '0%';
+          const pct = total ? Math.round((value / total) * 100) : 0;
+          const shown = display || value.toLocaleString();
           const isTop = label === topLabel;
 
           return (
@@ -57,7 +93,7 @@ export default function HorizontalRankChart({ title, items }) {
                       {label}
                     </span>
                     <div className="flex shrink-0 items-center gap-2">
-                      <span className="text-base font-bold text-[#0B1354]">{display}</span>
+                      <span className="text-base font-bold text-[#0B1354]">{shown}</span>
                       <span className="text-sm font-semibold text-[#717171]">{pct}%</span>
                     </div>
                   </div>

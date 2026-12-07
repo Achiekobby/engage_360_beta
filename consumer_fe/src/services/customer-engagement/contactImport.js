@@ -1,4 +1,5 @@
 import { apiFormRequest, apiRequest } from '../api/request';
+import { spacedCustomerGet } from './requestCache';
 import { downloadContactTemplate } from '../../utils/contact-import/excelIO';
 import {
   isContactUploadInProgress,
@@ -9,7 +10,10 @@ import {
 export const COLLECTION_UPLOADS_QUERY_KEY = ['collection-uploads', 'records'];
 import { appendImportedContacts } from './contacts';
 
-const DEFAULT_UPLOAD_POLL_MS = 5000;
+const DEFAULT_UPLOAD_POLL_MS = 15000;
+const uploadStatusCache = new Map();
+const uploadStatusInFlight = new Map();
+const UPLOAD_STATUS_CACHE_MS = 12000;
 
 export function downloadContactsExcelTemplate(columns = []) {
   downloadContactTemplate('engage360-contacts-template.xlsx', columns);
@@ -63,20 +67,36 @@ export async function getContactUploadStatus(uploadId, { token, tokenType } = {}
   if (!uploadId) throw new Error('Missing upload id.');
   if (!token) throw new Error('Sign in to check upload status.');
 
-  const result = await apiRequest(`/api/contacts/uploads/${encodeURIComponent(uploadId)}`, {
-    token,
-    tokenType,
-  });
-  const data = result?.data && typeof result.data === 'object' ? result.data : {};
+  const key = String(uploadId);
+  const cached = uploadStatusCache.get(key);
+  if (cached && Date.now() - cached.at < UPLOAD_STATUS_CACHE_MS) return cached.value;
+  if (uploadStatusInFlight.has(key)) return uploadStatusInFlight.get(key);
 
-  return {
-    ...result,
-    data: {
-      ...data,
-      upload_id: data.upload_id || data.id || uploadId,
-      status: normalizeContactUploadStatus(data.status),
-    },
-  };
+  const request = spacedCustomerGet(() =>
+    apiRequest(`/api/contacts/uploads/${encodeURIComponent(uploadId)}`, {
+      token,
+      tokenType,
+    }),
+  )
+    .then((result) => {
+      const data = result?.data && typeof result.data === 'object' ? result.data : {};
+      const value = {
+        ...result,
+        data: {
+          ...data,
+          upload_id: data.upload_id || data.id || uploadId,
+          status: normalizeContactUploadStatus(data.status),
+        },
+      };
+      uploadStatusCache.set(key, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => {
+      uploadStatusInFlight.delete(key);
+    });
+
+  uploadStatusInFlight.set(key, request);
+  return request;
 }
 
 /**
@@ -94,6 +114,8 @@ export async function waitForContactUpload(
 ) {
   if (!uploadId) throw new Error('Missing upload id.');
 
+  let waitMs = Math.max(DEFAULT_UPLOAD_POLL_MS, intervalMs || 0);
+
   while (true) {
     if (shouldContinue && !shouldContinue()) {
       const cancelError = new Error('Upload status check cancelled.');
@@ -101,18 +123,7 @@ export async function waitForContactUpload(
       throw cancelError;
     }
 
-    let latest;
-    try {
-      latest = await getContactUploadStatus(uploadId, { token, tokenType });
-    } catch (error) {
-      if (error?.status === 429) {
-        await new Promise((resolve) => {
-          window.setTimeout(resolve, error.retryAfterMs || 30000);
-        });
-        continue;
-      }
-      throw error;
-    }
+    const latest = await getContactUploadStatus(uploadId, { token, tokenType });
     onUpdate?.(latest);
 
     if (
@@ -123,8 +134,9 @@ export async function waitForContactUpload(
     }
 
     await new Promise((resolve) => {
-      window.setTimeout(resolve, Math.max(1500, intervalMs));
+      window.setTimeout(resolve, waitMs);
     });
+    waitMs = Math.min(waitMs + 5000, 30000);
   }
 }
 
@@ -234,14 +246,25 @@ export async function listCollectionUploads(collectionId, { token, tokenType } =
   if (!token) throw new Error('Sign in to view uploads.');
 
   const params = new URLSearchParams({ page: '1', per_page: '100' });
-  const result = await apiRequest(
-    `/api/contacts/${encodeURIComponent(collectionId)}/uploads?${params}`,
-    { token, tokenType },
+  const result = await spacedCustomerGet(() =>
+    apiRequest(
+      `/api/contacts/${encodeURIComponent(collectionId)}/uploads?${params}`,
+      { token, tokenType },
+    ),
   );
-
-  return uploadRowsFrom(result)
+  const rows = uploadRowsFrom(result)
     .map(mapCollectionUpload)
     .filter((upload) => upload.id);
+  const pagination = result?.pagination
+    || result?.meta
+    || result?.data?.pagination
+    || result?.data?.meta
+    || {};
+  const reportedTotal = Number(pagination.total);
+
+  return Object.assign(rows, {
+    total: Number.isFinite(reportedTotal) ? reportedTotal : rows.length,
+  });
 }
 
 /** DELETE /api/contacts/uploads/{upload_id} */

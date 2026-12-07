@@ -108,7 +108,7 @@ export default function TestBlastModal({ isOpen, onClose, channel, onProceed }) 
 
       <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
         <div className="rounded-lg border border-[#E4E8EF] bg-[#F7F8FC] px-4 py-3.5 text-sm leading-relaxed text-[#717171]">
-          <span className="font-semibold text-[#0B1354]">Tip:</span> {config.note}
+          <span className="font-semibold text-[#0B1354]">Tip:</span> {config.note} This preview does not launch or schedule the campaign.
         </div>
 
         <div>

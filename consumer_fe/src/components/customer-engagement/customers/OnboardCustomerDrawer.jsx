@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import PhoneInput from 'react-phone-number-input';
 import SlideDrawer from './SlideDrawer';
 import { useContactFields } from '../../../hooks/useContactFields';
-import { fieldsForCustomerForm } from '../../../services/customer-engagement/contactFields';
+import { STANDARD_FIELDS } from '../../../services/customer-engagement/contactFields';
+import { columnsForKeys } from '../../../services/customer-engagement/collectionColumns';
 import { SEGMENT_TAGS } from './collectionCustomersData';
 
 const CHOICE_OPTIONS = {
@@ -114,20 +115,39 @@ export default function OnboardCustomerDrawer({
   initialData = null,
   contextLabel = '',
   uploadId = null,
+  includedFieldKeys = [],
+  onOpenBulkUpload,
 }) {
-  const contactFields = useContactFields(isOpen);
-  const fields = useMemo(
-    () => fieldsForCustomerForm(contactFields.data || {
-      standard: contactFields.standard,
+  const includedSignature = includedFieldKeys.join('|');
+  const hasExtraColumns = includedSignature.length > 0;
+  const contactFields = useContactFields(isOpen && hasExtraColumns);
+  const fields = useMemo(() => {
+    if (!hasExtraColumns) return STANDARD_FIELDS;
+    const extras = columnsForKeys(includedSignature.split('|'), {
       recommended: contactFields.recommended,
       custom: contactFields.custom,
-    }),
-    [contactFields.custom, contactFields.data, contactFields.recommended, contactFields.standard],
-  );
+    });
+    const seen = new Set(STANDARD_FIELDS.map((field) => field.key));
+    return [
+      ...STANDARD_FIELDS,
+      ...extras.filter((field) => {
+        if (!field?.key || seen.has(field.key)) return false;
+        seen.add(field.key);
+        return true;
+      }),
+    ];
+  }, [
+    contactFields.custom,
+    contactFields.recommended,
+    hasExtraColumns,
+    includedSignature,
+  ]);
   const [values, setValues] = useState({});
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isEdit = Boolean(initialData?.id);
+  const fieldsLoading = hasExtraColumns && contactFields.isLoading;
+  const addedBeforeUpload = isEdit && hasExtraColumns && !initialData?.uploadId;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -174,19 +194,44 @@ export default function OnboardCustomerDrawer({
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={isSubmitting || contactFields.isLoading}
+          disabled={isSubmitting || fieldsLoading}
           className="w-full cursor-pointer rounded-sm bg-primary px-4 py-3 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(58,16,205,0.25)] transition-all hover:bg-[#320EB8] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSubmitting ? 'Saving…' : isEdit ? 'Save changes' : 'Add customer'}
         </button>
       }
     >
-      <p className="mb-4 text-sm text-[#717171]">
-        First name, last name, and phone number are always required. Any other column you saved is
-        included here.
-      </p>
+      {hasExtraColumns ? (
+        <p className="mb-4 text-sm leading-relaxed text-[#717171]">
+          First name, last name, and phone number are required. The other columns are the extra
+          fields already used in this collection.
+        </p>
+      ) : (
+        <div className="mb-4 space-y-3">
+          <p className="text-sm leading-relaxed text-[#717171]">
+            This collection uses only the default fields. Add this customer now, or upload a file
+            and choose extra columns there.
+          </p>
+          {onOpenBulkUpload ? (
+            <button
+              type="button"
+              onClick={onOpenBulkUpload}
+              className="cursor-pointer text-sm font-semibold text-primary hover:text-[#320EB8]"
+            >
+              Upload a file instead
+            </button>
+          ) : null}
+        </div>
+      )}
 
-      {contactFields.isLoading ? (
+      {addedBeforeUpload ? (
+        <div className="mb-4 rounded-sm border border-[#F5D9A8] bg-[#FFF8EB] px-3.5 py-3 text-sm leading-relaxed text-[#92400E]">
+          This contact was added before the bulk upload. The extra columns are empty. Fill them in
+          if you want, or leave them blank.
+        </div>
+      ) : null}
+
+      {fieldsLoading ? (
         <p className="text-sm font-medium text-[#0B1354]">Loading columns…</p>
       ) : (
         <div className="space-y-4">

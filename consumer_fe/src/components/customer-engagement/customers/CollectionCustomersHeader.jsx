@@ -37,10 +37,10 @@ export default function CollectionCustomersHeader({
                 /
               </span>
             ) : null}
-            <span className="text-primary">{collection?.name}</span>
+            <span className="min-w-0 break-words text-primary">{collection?.name}</span>
           </div>
 
-          <h1 className="mt-2 text-xl font-bold tracking-tight text-[#0B1354] sm:text-2xl">
+          <h1 className="mt-2 break-words text-xl font-bold tracking-tight text-[#0B1354] sm:text-2xl">
             Collection uploads
           </h1>
           <p className="mt-1.5 text-sm text-[#717171] sm:text-base">
@@ -48,15 +48,15 @@ export default function CollectionCustomersHeader({
           </p>
         </div>
 
-        <div className="flex w-full flex-row flex-wrap items-center gap-2 sm:justify-end lg:w-auto">
+        <div className="flex w-full flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end lg:w-auto">
           <PageBackButton onClick={backToCategory} detail={backDetail} />
 
           <span
-            className="hidden h-auto w-px self-stretch bg-[#EEF0F4] sm:mx-0.5 sm:block"
+            className="hidden h-8 w-px bg-[#EEF0F4] sm:block"
             aria-hidden="true"
           />
 
-          <BulkUploadCustomersButton onClick={onBulkUpload} className="min-w-0 flex-1 sm:w-auto sm:flex-none" />
+          <BulkUploadCustomersButton onClick={onBulkUpload} className="w-full sm:w-auto" />
         </div>
       </div>
     </header>

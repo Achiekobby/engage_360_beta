@@ -36,12 +36,9 @@ export function invalidateCollectionUploads(queryClient, collectionId) {
   const uploadsKey = collectionId
     ? [...COLLECTION_UPLOADS_QUERY_KEY, String(collectionId)]
     : COLLECTION_UPLOADS_QUERY_KEY;
-  const contactCountKey = collectionId
-    ? ['upload-contact-counts', String(collectionId)]
-    : ['upload-contact-counts'];
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: uploadsKey }),
-    queryClient.invalidateQueries({ queryKey: contactCountKey }),
+    queryClient.invalidateQueries({ queryKey: ['upload-file-counts'] }),
   ]);
 }
 

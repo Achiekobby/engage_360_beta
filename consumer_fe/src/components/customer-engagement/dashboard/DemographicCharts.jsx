@@ -39,6 +39,60 @@ function ChartLegend({ items, total }) {
   );
 }
 
+function GrayLegend({ rows, widths }) {
+  return (
+    <ul className="space-y-4" aria-hidden="true">
+      {Array.from({ length: rows }, (_, index) => (
+        <li key={index} className="flex items-center gap-3">
+          <span className="h-3 w-3 shrink-0 rounded-full bg-[#D4D4D8] ring-2 ring-white" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="h-3 w-16 rounded-sm bg-[#E4E4E7]" />
+              <span className="h-3 w-8 rounded-sm bg-[#E4E4E7]" />
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F0F2F7]">
+              <div className="h-full rounded-full bg-[#D4D4D8]" style={{ width: widths[index] }} />
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function GrayDonutFigure() {
+  return (
+    <div className="relative aspect-square w-full" aria-hidden="true">
+      <div
+        className="absolute inset-[2%] rounded-full"
+        style={{ background: 'conic-gradient(#C8C8D0 0 58%, #E4E4E7 58% 100%)' }}
+      />
+      <div className="absolute inset-[18%] rounded-full bg-white" />
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-2xl font-bold tracking-tight text-[#A1A1AA] sm:text-[1.75rem]">—</span>
+      </div>
+    </div>
+  );
+}
+
+function GrayPieFigure() {
+  return (
+    <div className="relative aspect-square w-full" aria-hidden="true">
+      <div
+        className="absolute inset-[4%] rounded-full"
+        style={{
+          background: 'conic-gradient(#B8B8C0 0 28%, #D4D4D8 28% 52%, #E4E4E7 52% 70%, #A8A8B2 70% 86%, #C4C4CC 86% 100%)',
+        }}
+      />
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="flex h-[38%] min-h-[5.5rem] w-[38%] min-w-[5.5rem] items-center justify-center rounded-full bg-white shadow-[0_0_0_6px_rgba(255,255,255,0.85)] ring-1 ring-[#F0F2F7]">
+          <span className="text-2xl font-bold tracking-tight text-[#A1A1AA] sm:text-[1.75rem]">—</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ChartCard({
   title,
   children,
@@ -108,6 +162,20 @@ const tooltipStyle = {
 export function GenderDonutChart({ title, items }) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   const dominant = [...items].sort((a, b) => b.value - a.value)[0];
+  if (!dominant || !total) {
+    return (
+      <ChartCard
+        title={title}
+        legend={<GrayLegend rows={2} widths={['72%', '40%']} />}
+        bodyClassName="sm:items-center sm:gap-4"
+        legendClassName="sm:w-[36%] sm:max-w-[12rem] sm:shrink-0"
+      >
+        <div className="relative w-full flex-1 sm:w-[58%] sm:max-w-none">
+          <GrayDonutFigure />
+        </div>
+      </ChartCard>
+    );
+  }
   const dominantPct = Math.round((dominant.value / total) * 100);
 
   const data = {
@@ -188,6 +256,20 @@ function PieCenter({ value, label }) {
 export function AgeGroupPieChart({ title, items }) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   const dominant = [...items].sort((a, b) => b.value - a.value)[0];
+  if (!dominant || !total) {
+    return (
+      <ChartCard
+        title={title}
+        legend={<GrayLegend rows={4} widths={['70%', '54%', '40%', '28%']} />}
+        bodyClassName="sm:items-center sm:gap-4"
+        legendClassName="sm:w-[36%] sm:max-w-[12rem] sm:shrink-0"
+      >
+        <div className="relative w-full flex-1 sm:w-[58%] sm:max-w-none">
+          <GrayPieFigure />
+        </div>
+      </ChartCard>
+    );
+  }
   const dominantPct = Math.round((dominant.value / total) * 100);
 
   const data = {

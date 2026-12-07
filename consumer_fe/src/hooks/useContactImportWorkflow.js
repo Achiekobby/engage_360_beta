@@ -303,7 +303,6 @@ export function useContactImportWorkflow({ collectionId, token, tokenType } = {}
           finalResult = await waitForContactUpload(uploadId, {
             token,
             tokenType,
-            intervalMs: 5000,
             shouldContinue: () => generation === generationRef.current,
             onUpdate: (result) => {
               if (generation !== generationRef.current) return;

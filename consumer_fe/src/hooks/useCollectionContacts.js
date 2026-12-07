@@ -27,6 +27,7 @@ export function useCollectionContacts(collectionId, filters = {}) {
     placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 30,
+    refetchOnMount: true,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
@@ -37,9 +38,13 @@ export function useCollectionContacts(collectionId, filters = {}) {
     const rows = [...(query.data?.data || [])];
     const direction = filters.sortDir === 'asc' ? 1 : -1;
     const sort = filters.sort || 'registeredAt';
+    const sortValue = (row) => {
+      if (sort === 'registeredAt') return row?.createdAt || row?.registeredAt || '';
+      return row?.[sort] ?? '';
+    };
     rows.sort((left, right) => {
-      const a = String(left?.[sort] ?? '').toLowerCase();
-      const b = String(right?.[sort] ?? '').toLowerCase();
+      const a = String(sortValue(left)).toLowerCase();
+      const b = String(sortValue(right)).toLowerCase();
       if (a < b) return -1 * direction;
       if (a > b) return 1 * direction;
       return 0;
@@ -69,7 +74,7 @@ export function useCollectionContactsClient() {
 export function invalidateCollectionContacts(queryClient, collectionId) {
   clearContactListCache();
   if (!queryClient) return Promise.resolve();
-  return queryClient.invalidateQueries({
+  return queryClient.resetQueries({
     queryKey: collectionId
       ? [...COLLECTION_CONTACTS_QUERY_KEY, String(collectionId)]
       : COLLECTION_CONTACTS_QUERY_KEY,

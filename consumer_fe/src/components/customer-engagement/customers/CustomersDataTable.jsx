@@ -1,4 +1,4 @@
-import { ChevronDown, Folder, Layers } from 'lucide-react';
+import { Bell, BellOff, ChevronDown, Folder, Layers } from 'lucide-react';
 import CustomerActionMenu from './CustomerActionMenu';
 import SegmentBadge from './SegmentBadge';
 
@@ -10,12 +10,38 @@ const FIXED_LEAD = [
 const FIXED_TAIL = [
   { key: 'category', label: 'Category' },
   { key: 'collection', label: 'Collection' },
-  { key: 'segment', label: 'Segment Tag' },
-  { key: 'registeredAt', label: 'Registration Date' },
+  { key: 'segment', label: 'Engagement Status' },
+  { key: 'status', label: 'Status' },
+  { key: 'registeredAt', label: 'Date added' },
   { key: 'action', label: 'Action' },
 ];
 
-function contactFieldValue(customer, key) {
+function contactIsDnd(customer) {
+  if (typeof customer?.isDnd === 'boolean') return customer.isDnd;
+  return customer?.isActive === false;
+}
+
+function ContactStatusBadge({ customer }) {
+  if (contactIsDnd(customer)) {
+    return (
+      <span className="inline-flex max-w-full items-center gap-1.5 rounded-sm bg-[#FFF8EB] px-2.5 py-1 text-xs font-semibold text-[#92400E] ring-1 ring-[#F5D9A8]">
+        <BellOff className="h-3 w-3 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+        <span className="sm:hidden">DND</span>
+        <span className="hidden sm:inline">Do not disturb</span>
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-sm bg-[#E8F8EF] px-2.5 py-1 text-xs font-semibold text-[#1F9D55] ring-1 ring-[#1F9D55]/20">
+      <Bell className="h-3 w-3 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+      <span className="sm:hidden">Reachable</span>
+      <span className="hidden sm:inline">Can be reached</span>
+    </span>
+  );
+}
+
+export function contactFieldValue(customer, key) {
   const custom = customer?.custom_fields || {};
   const stored = custom[key];
   if (stored != null && String(stored).trim() !== '') return String(stored);
@@ -50,6 +76,9 @@ export default function CustomersDataTable({
   onSegmentChange,
   onDelete,
   onToggleActive,
+  tags = [],
+  tagsLoading = false,
+  tagsError = '',
   footer = null,
 }) {
   const allSelected = customers.length > 0 && selectedIds.length === customers.length;
@@ -60,7 +89,7 @@ export default function CustomersDataTable({
       <div className="overflow-x-auto">
         <table
           className="w-full border-collapse"
-          style={{ minWidth: 980 + extraColumns.length * 150 }}
+          style={{ minWidth: 1120 + extraColumns.length * 150 }}
         >
           <thead>
             <tr className="border-b border-[#F0F2F7] bg-[#FAFBFC]">
@@ -150,14 +179,20 @@ export default function CustomersDataTable({
                     )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5 sm:px-4">
-                    <SegmentBadge segment={customer.segment} />
+                    <SegmentBadge segment={customer.customerTag || customer.segment} />
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3.5 sm:px-4">
+                    <ContactStatusBadge customer={customer} />
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5 text-sm text-[#717171] sm:px-4">
-                    {customer.registeredAt}
+                    {customer.registeredAt || '—'}
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5 last:pr-4 sm:px-4 sm:last:pr-6">
                     <CustomerActionMenu
                       customer={customer}
+                      tags={tags}
+                      tagsLoading={tagsLoading}
+                      tagsError={tagsError}
                       onView={onView}
                       onEdit={onEdit}
                       onSegmentChange={onSegmentChange}

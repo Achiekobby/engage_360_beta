@@ -1,4 +1,4 @@
-import { Check, Loader2, X } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { normalizeHeaderName } from '../../../../utils/contact-import/constants';
 
@@ -16,34 +16,45 @@ function FieldSection({ title, description, children }) {
   );
 }
 
-function ChoiceTile({ field, checked, blockedBy, onToggle }) {
+function ChoiceTile({ field, checked, blockedBy, locked, onToggle }) {
   return (
     <button
       type="button"
       aria-pressed={checked}
-      disabled={Boolean(blockedBy)}
+      disabled={Boolean(blockedBy) || locked}
       onClick={() => onToggle(field)}
       className={clsx(
         'flex w-full flex-col items-start rounded-sm border px-3 py-2.5 text-left transition-colors',
-        checked
-          ? 'border-primary/35 bg-[#F7F8FF]'
-          : 'border-[#EEF0F4] bg-white hover:border-[#D4D4D8]',
+        locked
+          ? 'cursor-not-allowed border-[#0F766E]/30 bg-[#E6F7F4]'
+          : checked
+            ? 'border-primary/35 bg-[#F7F8FF]'
+            : 'border-[#EEF0F4] bg-white hover:border-[#D4D4D8]',
         blockedBy && 'cursor-not-allowed bg-[#FAFBFC] opacity-70 hover:border-[#EEF0F4]',
       )}
     >
       <span className="flex w-full items-center justify-between gap-3">
-        <span className="text-sm font-medium text-[#0B1354]">{field.label}</span>
+        <span className="min-w-0 break-words text-sm font-medium text-[#0B1354]">{field.label}</span>
         <span
           className={clsx(
             'flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border',
-            checked ? 'border-primary bg-primary text-white' : 'border-[#D4D4D8] bg-white',
+            locked
+              ? 'border-[#0F766E] bg-[#0F766E] text-white'
+              : checked
+                ? 'border-primary bg-primary text-white'
+                : 'border-[#D4D4D8] bg-white',
           )}
           aria-hidden="true"
         >
-          {checked ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+          {checked || locked ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
         </span>
       </span>
-      <span className="mt-0.5 font-mono text-[11px] text-[#717171]">{field.key}</span>
+      <span className="mt-0.5 break-all font-mono text-[11px] text-[#717171]">{field.key}</span>
+      {locked ? (
+        <span className="mt-2 rounded-sm bg-[#0F766E]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#0F766E]">
+          Already in use
+        </span>
+      ) : null}
       {blockedBy ? (
         <span className="mt-1.5 text-xs leading-relaxed text-[#717171]">
           Remove {blockedBy} to include this column.
@@ -59,93 +70,62 @@ function ChoiceTile({ field, checked, blockedBy, onToggle }) {
 }
 
 export default function TemplateFieldPicker({
-  columns,
   standard,
   recommended,
   custom,
   selectedKeys,
+  lockedKeys = [],
   onToggle,
   addedCustom,
   customDraft,
   onCustomDraft,
   onAddCustom,
   addingCustom = false,
-  onRemoveAdded,
   customError,
   isLoading,
   loadError,
   onRetry,
 }) {
   const headingPreview = normalizeHeaderName(customDraft);
-  const includedOptional = Math.max(columns.length - standard.length, 0);
+  const locked = new Set(lockedKeys);
   const labels = new Map(
     [...standard, ...recommended, ...custom, ...addedCustom].map((field) => [field.key, field.label]),
   );
 
-  const removeColumn = (field) => {
-    if (addedCustom.some((item) => item.key === field.key)) onRemoveAdded(field.key);
-    else onToggle(field);
-  };
-
   return (
     <div className="space-y-5">
-      <div>
-        <div className="mb-2 flex items-baseline justify-between gap-3">
-          <h4 className="text-sm font-semibold text-[#0B1354]">Columns in this file</h4>
-          <p className="text-xs text-[#717171]">
-            {columns.length} column{columns.length === 1 ? '' : 's'}
-            {includedOptional ? ` · ${includedOptional} added` : ''}
+      <section className="overflow-hidden rounded-sm border border-[#0B1354]/15 bg-white shadow-[0_8px_24px_rgba(11,19,84,0.06)]">
+        <div className="h-1 bg-[#0B1354]" aria-hidden="true" />
+        <div className="flex flex-wrap items-end justify-between gap-3 px-4 py-4 sm:px-5">
+          <div className="min-w-0">
+            <h4 className="text-base font-bold text-[#0B1354]">Default system columns</h4>
+            <p className="mt-1 text-sm leading-relaxed text-[#717171]">
+              Every file upload includes these columns. They stay in the template and cannot be removed.
+            </p>
+          </div>
+          <p className="rounded-sm bg-[#EEF1F8] px-2.5 py-1.5 text-xs font-semibold text-[#0B1354] ring-1 ring-[#0B1354]/10">
+            {standard.length} system column{standard.length === 1 ? '' : 's'}
           </p>
         </div>
-        <div className="overflow-x-auto rounded-sm border border-[#EEF0F4]">
-          <div className="flex min-w-max divide-x divide-[#EEF0F4]">
-            {columns.map((field) => (
-              <div key={field.key} className="w-40 shrink-0">
-                <div className="flex items-center justify-between gap-2 bg-[#FAFBFC] px-2.5 py-1.5">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#717171]">
-                    {field.required ? 'Required' : field.group === 'custom' ? 'Custom' : 'Included'}
-                  </span>
-                  {field.required ? null : (
-                    <button
-                      type="button"
-                      onClick={() => removeColumn(field)}
-                      className="text-[#717171] hover:text-[#0B1354]"
-                      aria-label={`Remove ${field.label}`}
-                    >
-                      <X className="h-3.5 w-3.5" strokeWidth={2} />
-                    </button>
-                  )}
-                </div>
-                <div className="px-2.5 py-2">
-                  <p className="truncate text-sm font-medium text-[#0B1354]">{field.label}</p>
-                  <p className="truncate font-mono text-[11px] text-[#717171]">{field.key}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <FieldSection
-        title="Always included"
-        description="These three columns are required for every contact."
-      >
-        <ul className="grid gap-2 sm:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-2 px-4 pb-4 sm:grid-cols-3 sm:px-5 sm:pb-5">
           {standard.map((field) => (
-            <li key={field.key} className="rounded-sm border border-[#EEF0F4] bg-[#FAFBFC] px-3 py-2.5">
-              <p className="text-sm font-medium text-[#0B1354]">{field.label}</p>
-              <p className="mt-0.5 font-mono text-[11px] text-[#717171]">{field.key}</p>
+            <li key={field.key} className="min-w-0 rounded-sm border border-[#0B1354]/15 bg-[#F4F6FB] p-3">
+              <span className="rounded-sm bg-[#0B1354]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#0B1354]">
+                System generated
+              </span>
+              <p className="mt-2 break-words text-sm font-semibold text-[#0B1354]">{field.label}</p>
+              <p className="mt-0.5 break-all font-mono text-[11px] text-[#717171]">{field.key}</p>
             </li>
           ))}
         </ul>
-      </FieldSection>
+      </section>
 
       <FieldSection
         title="Recommended"
         description="Select the extra columns you want in this dataset. Date of birth and age range cannot both be included."
       >
         {isLoading ? (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {Array.from({ length: 6 }, (_, index) => (
               <div key={index} className="h-14 animate-pulse rounded-sm bg-[#F4F4F5]" />
             ))}
@@ -160,7 +140,7 @@ export default function TemplateFieldPicker({
                 </button>
               </p>
             ) : null}
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {recommended.map((field) => {
                 const checked = selectedKeys.has(field.key);
                 const partnerKey = !checked && field.exclusiveWith && selectedKeys.has(field.exclusiveWith)
@@ -171,6 +151,7 @@ export default function TemplateFieldPicker({
                     key={field.key}
                     field={field}
                     checked={checked}
+                    locked={locked.has(field.key)}
                     blockedBy={partnerKey ? labels.get(partnerKey) || partnerKey : null}
                     onToggle={onToggle}
                   />
@@ -192,6 +173,7 @@ export default function TemplateFieldPicker({
                 key={field.key}
                 field={field}
                 checked={selectedKeys.has(field.key)}
+                locked={locked.has(field.key)}
                 onToggle={onToggle}
               />
             ))}

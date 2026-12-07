@@ -36,7 +36,7 @@ export default function CustomersPageHeader({
                 <span className="text-[#D4D4D8]" aria-hidden="true">
                   /
                 </span>
-                <span className="text-primary">{category.name}</span>
+                <span className="min-w-0 break-words text-primary">{category.name}</span>
               </>
             ) : (
               <>
@@ -50,7 +50,7 @@ export default function CustomersPageHeader({
             )}
           </div>
 
-          <h1 className="mt-2 text-xl font-bold tracking-tight text-[#0B1354] sm:text-2xl lg:text-[1.75rem]">
+          <h1 className="mt-2 break-words text-xl font-bold tracking-tight text-[#0B1354] sm:text-2xl lg:text-[1.75rem]">
             {insideCategory ? category.name : 'Customer categories'}
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#717171] sm:text-base">
@@ -60,7 +60,7 @@ export default function CustomersPageHeader({
           </p>
         </div>
 
-        <div className="flex w-full flex-row flex-wrap items-center gap-2 sm:justify-end lg:w-auto">
+        <div className="flex w-full flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end lg:w-auto">
           {insideCategory ? (
             <>
               <PageBackButton onClick={onBack} detail="Categories" />
@@ -71,7 +71,7 @@ export default function CustomersPageHeader({
               <button
                 type="button"
                 onClick={onAddCollection}
-                className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-sm bg-primary px-3 py-2.5 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(58,16,205,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#320EB8] hover:shadow-[0_8px_24px_rgba(58,16,205,0.32)] sm:flex-none sm:px-4"
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-primary px-3 py-2.5 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(58,16,205,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#320EB8] hover:shadow-[0_8px_24px_rgba(58,16,205,0.32)] sm:w-auto sm:px-4"
               >
                 <Plus className="h-4 w-4 shrink-0" strokeWidth={2.5} />
                 Add Collection

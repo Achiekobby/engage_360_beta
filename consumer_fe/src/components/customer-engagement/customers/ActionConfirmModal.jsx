@@ -18,6 +18,13 @@ const TONE_STYLES = {
     confirm:
       'bg-primary text-white shadow-[0_8px_24px_rgba(58,16,205,0.28)] hover:bg-[#320EB8] hover:shadow-[0_10px_28px_rgba(58,16,205,0.34)]',
   },
+  warning: {
+    bar: 'from-[#E67E22] via-[#F5A623] to-[#F4B183]',
+    badge: 'bg-[#FFF8EB] text-[#B45309] ring-[#F5D9A8]',
+    wash: 'bg-[radial-gradient(circle,rgba(245,166,35,0.16)_0%,transparent_70%)]',
+    confirm:
+      'bg-[#B45309] text-white shadow-[0_8px_24px_rgba(180,83,9,0.28)] hover:bg-[#92400E] hover:shadow-[0_10px_28px_rgba(180,83,9,0.34)]',
+  },
 };
 
 export default function ActionConfirmModal({
@@ -70,7 +77,7 @@ export default function ActionConfirmModal({
         type="button"
         onClick={onClose}
         disabled={isLoading}
-        className="absolute right-3 top-4 z-10 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-sm text-[#717171] transition-colors hover:bg-[#F7F8FF] hover:text-[#0B1354] disabled:cursor-not-allowed disabled:opacity-50"
+        className="absolute right-3 top-4 z-10 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-sm text-[#717171] transition-colors hover:bg-[#F7F8FF] hover:text-[#0B1354] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
         aria-label="Close"
       >
         <X className="h-5 w-5" strokeWidth={2} />
@@ -114,7 +121,7 @@ export default function ActionConfirmModal({
             type="button"
             onClick={onClose}
             disabled={isLoading}
-            className="cursor-pointer rounded-sm border border-[#E4E4E7] bg-white px-4 py-3 text-sm font-semibold text-[#0B1354] transition-colors hover:bg-[#F7F8FF] disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-sm border border-[#E4E4E7] bg-white px-4 py-3 text-sm font-semibold text-[#0B1354] transition-colors hover:bg-[#F7F8FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {cancelLabel}
           </button>
@@ -123,7 +130,7 @@ export default function ActionConfirmModal({
             onClick={onConfirm}
             disabled={isLoading}
             className={clsx(
-              'inline-flex cursor-pointer items-center justify-center gap-2 rounded-sm px-4 py-3 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60',
+              'inline-flex cursor-pointer items-center justify-center gap-2 rounded-sm px-4 py-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60',
               styles.confirm,
             )}
           >

@@ -5,7 +5,9 @@ import CampaignMobilePreview from './CampaignMobilePreview';
 import PromoVisualPreview from './PromoVisualPreview';
 import {
   categoryUsesCtaDestination,
+  formatEventTime,
   formatReachCount,
+  formatScheduleWhen,
   getCtaDestinationType,
   PROMO_VISUAL_OPTIONS,
   SEGMENTATION_FILTER_TYPES,
@@ -287,6 +289,36 @@ export default function CampaignOverviewPanel({ campaign, onLaunchAgain }) {
                 tone="blue"
               />
             </div>
+          </div>
+        </section>
+
+        <section>
+          <SectionTitle>Send timing and tests</SectionTitle>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ReviewField
+              label="Send"
+              value={
+                campaign.scheduleType === 'later' || campaign.status === 'Scheduled'
+                  ? 'Scheduled for later'
+                  : 'Send now'
+              }
+            />
+            {campaign.scheduleType === 'later' ? (
+              <ReviewField
+                label="Goes out (Ghana time)"
+                value={formatScheduleWhen(campaign.scheduleDate, campaign.scheduleTime)}
+              />
+            ) : campaign.status === 'Scheduled' ? (
+              <ReviewField label="Goes out (Ghana time)" value={formatEventTime(campaign.scheduleTime)} />
+            ) : null}
+            <ReviewField
+              label="Last test blast"
+              value={
+                campaign.lastTestBlast?.recipients?.length
+                  ? campaign.lastTestBlast.recipients.join(', ')
+                  : 'No test sent yet'
+              }
+            />
           </div>
         </section>
       </div>
