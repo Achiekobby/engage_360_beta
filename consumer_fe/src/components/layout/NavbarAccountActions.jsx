@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Bell, CircleUser, LogOut } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Building2, Bell, CircleUser, LogOut } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { logout } from '../../store/slices/authSlice';
@@ -66,10 +66,18 @@ export default function NavbarAccountActions() {
                 <p className="truncate text-sm font-semibold text-[#0B1354]">{user?.name ?? 'User'}</p>
                 <p className="truncate text-xs text-[#717171]">{user?.email}</p>
               </div>
+              <Link
+                to="/profile"
+                onClick={() => setOpen(false)}
+                className="flex w-full items-center gap-2 px-4 py-3 text-sm font-medium text-[#0B1354] transition-colors hover:bg-[#F7F8FF]"
+              >
+                <Building2 className="h-4 w-4" strokeWidth={2} />
+                Business profile
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-sm font-medium text-[#0B1354] transition-colors hover:bg-[#F7F8FF]"
+                className="flex w-full cursor-pointer items-center gap-2 border-t border-[#EEF0F4] px-4 py-3 text-sm font-medium text-[#0B1354] transition-colors hover:bg-[#F7F8FF]"
               >
                 <LogOut className="h-4 w-4" strokeWidth={2} />
                 Sign out

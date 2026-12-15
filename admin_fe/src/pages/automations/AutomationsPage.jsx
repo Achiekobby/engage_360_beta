@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import AutomationSettingsSummary from '../../components/automations/AutomationSettingsSummary';
 import AutomationsFilterDrawer from '../../components/automations/AutomationsFilterDrawer';
 import AutomationsListSection from '../../components/automations/AutomationsListSection';
 import AutomationsPageHeader from '../../components/automations/AutomationsPageHeader';
@@ -194,6 +195,8 @@ export default function AutomationsPage() {
         </div>
       ) : (
         <div className="mt-6 space-y-6">
+          <AutomationSettingsSummary kindId={kindMeta.id} />
+
           <AutomationsToolbar
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}

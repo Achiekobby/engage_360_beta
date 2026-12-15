@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Award,
   Building2,
   Eye,
+  Loader2,
+  RefreshCw,
   Gift,
   MessageSquare,
   Wallet,
 } from 'lucide-react';
 import SlideOver from '../businesses/SlideOver';
+import { useAutomationSettings } from '../../hooks/useAutomationSettings';
 import AutomationCustomerPreview from './AutomationCustomerPreview';
 import {
   OverviewBadge,
@@ -29,7 +33,6 @@ import {
   getOfferSetupLabel,
   getOptionLabel,
   getOverviewCopy,
-  getOverviewSettings,
 } from './overviewSettingsData';
 
 const KIND_ICONS = {
@@ -45,8 +48,46 @@ export default function AnalyticsOverviewView({
 }) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const copy = useMemo(() => getOverviewCopy(kindId), [kindId]);
-  const settings = useMemo(() => getOverviewSettings(kindId), [kindId]);
+  const { data, isPending, isError, error, isFetching, refetch } = useAutomationSettings(kindId);
   const HeaderIcon = KIND_ICONS[copy.headerIcon] ?? Gift;
+
+  if (isPending) {
+    return (
+      <div
+        role="status"
+        className="flex items-center justify-center gap-2.5 rounded-xl border border-[#EEF0F4] bg-white px-6 py-20 text-sm text-[#717171]"
+      >
+        <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+        Loading {kindId} automation settings…
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-col items-center gap-3 rounded-xl border border-[#F5D0D0] bg-[#FFF7F7] px-6 py-14 text-center"
+      >
+        <AlertCircle className="h-6 w-6 text-[#B42318]" strokeWidth={2} aria-hidden="true" />
+        <div>
+          <p className="text-sm font-semibold text-[#0B1354]">Could not load these settings</p>
+          <p className="mt-1 text-sm text-[#717171]">{error?.message}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          disabled={isFetching}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-primary bg-white px-5 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-[#F7F8FF] disabled:cursor-wait disabled:opacity-60"
+        >
+          <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  const { settings, configured } = data;
   const showOfferBody = settings.offerSetup !== 'message-only';
 
   return (
@@ -63,9 +104,14 @@ export default function AnalyticsOverviewView({
             <p className="mt-1 text-sm text-[#717171] sm:text-base">{copy.subtitle}</p>
             <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#EDE8F8] bg-[#F7F8FF] px-3 py-1.5 text-xs font-semibold text-[#0B1354]">
               <Building2 className="h-3.5 w-3.5 text-primary" strokeWidth={2.25} />
-              {settings.businessName}
+              {settings.businessName || 'Automation settings'}
               <span className="font-medium text-[#717171]">· read only</span>
             </div>
+            {!configured ? (
+              <p className="mt-3 max-w-xl rounded-sm border border-[#F9D9C3] bg-[#FFF1E8] px-3.5 py-2.5 text-sm text-[#0B1354]">
+                This {kindId} automation has not been set up yet, so every field is empty.
+              </p>
+            ) : null}
           </div>
         </div>
 

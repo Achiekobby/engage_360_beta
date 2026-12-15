@@ -14,18 +14,20 @@ import storage from './storage';
 import navReducer from './slices/navSlice';
 import uiReducer from './slices/uiSlice';
 import authReducer from './slices/authSlice';
+import profileReducer from './slices/profileSlice';
 
 const persistConfig = {
   key: 'engage-consumer',
   version: 1,
   storage,
-  whitelist: ['nav', 'auth'],
+  whitelist: ['nav', 'auth', 'profile'],
 };
 
 const rootReducer = combineReducers({
   nav: navReducer,
   ui: uiReducer,
   auth: authReducer,
+  profile: profileReducer,
   notifications: notificationsReducer(),
 });
 

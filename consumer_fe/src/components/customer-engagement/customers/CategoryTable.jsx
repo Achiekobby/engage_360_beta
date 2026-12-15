@@ -58,9 +58,14 @@ export default function CategoryTable({
                       <Layers className="h-5 w-5" strokeWidth={2} />
                     </div>
                     <div className="w-52 min-w-0 sm:w-64 lg:w-72">
-                      <p className="truncate text-base font-semibold text-[#0B1354]" title={category.name}>
+                      <button
+                        type="button"
+                        onClick={() => onOpen(category)}
+                        title={`Open ${category.name}`}
+                        className="block w-full cursor-pointer truncate rounded-sm text-left text-base font-semibold text-[#0B1354] transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                      >
                         {category.name}
-                      </p>
+                      </button>
                       <p
                         className="truncate text-xs text-[#717171]"
                         title={category.description || undefined}

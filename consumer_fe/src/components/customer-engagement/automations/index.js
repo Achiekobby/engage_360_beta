@@ -15,10 +15,6 @@ export { default as AutomationInsightNav } from './AutomationInsightNav';
 export { default as AnalyticsMetricsView } from './AnalyticsMetricsView';
 export { default as AnalyticsAudienceTable } from './AnalyticsAudienceTable';
 export { default as AnalyticsAudienceView } from './AnalyticsAudienceView';
-export { default as BirthdayInsightsSection } from './BirthdayInsightsSection';
-export { default as WelcomeInsightsSection } from './WelcomeInsightsSection';
-export { default as AnniversaryInsightsSection } from './AnniversaryInsightsSection';
-export { default as HolidayInsightsSection } from './HolidayInsightsSection';
 export {
   ANALYTICS_QUICK_LINKS,
   ANALYTICS_METRIC_SECTIONS,
@@ -27,26 +23,6 @@ export {
   ANALYTICS_AUDIENCE_PAGE_SIZE,
   getAnalyticsQuickLinks,
 } from './analyticsData';
-export {
-  BIRTHDAY_SUMMARY_STATS,
-  BIRTHDAY_OVERVIEW_CHARTS,
-  BIRTHDAY_ENGAGEMENT_CHARTS,
-} from './birthdayInsightsData';
-export {
-  WELCOME_SUMMARY_STATS,
-  WELCOME_OVERVIEW_CHARTS,
-  WELCOME_ENGAGEMENT_CHARTS,
-} from './welcomeInsightsData';
-export {
-  ANNIVERSARY_SUMMARY_STATS,
-  ANNIVERSARY_OVERVIEW_CHARTS,
-  ANNIVERSARY_ENGAGEMENT_CHARTS,
-} from './anniversaryInsightsData';
-export {
-  HOLIDAY_SUMMARY_STATS,
-  HOLIDAY_OVERVIEW_CHARTS,
-  HOLIDAY_ENGAGEMENT_CHARTS,
-} from './holidayInsightsData';
 export {
   AUTOMATION_TYPES,
   AUTOMATION_KINDS,

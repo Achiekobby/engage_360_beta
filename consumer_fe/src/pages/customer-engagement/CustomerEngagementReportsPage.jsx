@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import PageBackButton from '../../components/customer-engagement/customers/PageBackButton';
 import ReportTabsNav from '../../components/customer-engagement/reports/ReportTabsNav';
@@ -12,18 +11,10 @@ export default function CustomerEngagementReportsPage() {
   const navigate = useNavigate();
   const { backTo, backLabel } = useLocation().state || {};
   const tabFromUrl = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState(
-    VALID_TAB_IDS.has(tabFromUrl) ? tabFromUrl : 'customer',
-  );
-
-  useEffect(() => {
-    if (VALID_TAB_IDS.has(tabFromUrl) && tabFromUrl !== activeTab) {
-      setActiveTab(tabFromUrl);
-    }
-  }, [tabFromUrl, activeTab]);
+  // URL is the single source of truth; mirroring it into state caused a stale-effect revert.
+  const activeTab = VALID_TAB_IDS.has(tabFromUrl) ? tabFromUrl : 'customer';
 
   const handleTabChange = (tabId) => {
-    setActiveTab(tabId);
     setSearchParams(tabId === 'customer' ? {} : { tab: tabId }, {
       replace: true,
       state: backTo ? { backTo, backLabel } : undefined,

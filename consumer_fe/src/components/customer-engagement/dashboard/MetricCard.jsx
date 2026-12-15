@@ -4,7 +4,13 @@ import {
   Copy,
   Files,
   FolderTree,
+  Eye,
+  Gauge,
+  Mail,
+  MapPin,
+  MousePointerClick,
   PhoneOff,
+  Smartphone,
   TrendingUp,
   UserCheck,
   UserMinus,
@@ -24,50 +30,44 @@ const ICONS = {
   folderTree: FolderTree,
   files: Files,
   trending: TrendingUp,
+  smartphone: Smartphone,
+  mail: Mail,
+  gauge: Gauge,
+  mapPin: MapPin,
+  eye: Eye,
+  pointer: MousePointerClick,
 };
 
 export default function MetricCard({ label, value, change, hint, icon, accent, bar }) {
-  const Icon = ICONS[icon];
+  const Icon = ICONS[icon] || TrendingUp;
 
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-sm border border-[#EEF0F4] bg-white shadow-[0_4px_20px_rgba(11,19,84,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#E4E4E7] hover:shadow-[0_10px_28px_rgba(11,19,84,0.08)]">
-      <div className={`h-0.5 w-full bg-gradient-to-r ${bar}`} aria-hidden="true" />
+    <article className="group relative flex h-full items-center gap-3.5 overflow-hidden rounded-sm border border-[#EEF0F4] bg-white py-3.5 pl-5 pr-4 shadow-[0_2px_10px_rgba(11,19,84,0.04)] transition-all duration-200 hover:border-[#E0E3EA] hover:shadow-[0_6px_18px_rgba(11,19,84,0.07)]">
+      <span
+        className={`absolute inset-y-0 left-0 w-1 bg-gradient-to-b ${bar}`}
+        aria-hidden="true"
+      />
 
-      <div className="flex flex-1 flex-col px-5 py-5 sm:px-6 sm:py-6">
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-base font-medium text-[#717171]">{label}</p>
-          <div
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-sm transition-transform duration-300 group-hover:scale-105 ${accent}`}
-          >
-            <Icon className="h-4 w-4" strokeWidth={2} />
-          </div>
+      <div
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-sm ${accent}`}
+      >
+        <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[13px] font-medium text-[#717171]">{label}</p>
+        <div className="mt-0.5 flex items-baseline gap-2">
+          <p className="text-2xl font-bold leading-tight tracking-tight text-[#0B1354]">
+            {value}
+          </p>
+          {change == null ? null : (
+            <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0F766E]">
+              <TrendingUp className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />
+              {change}%
+            </span>
+          )}
         </div>
-
-        <p className="mt-4 text-[2rem] font-bold leading-none tracking-tight text-[#0B1354] sm:text-[2.15rem]">
-          {value}
-        </p>
-
-        <div className="mt-auto flex items-center justify-between gap-3 pt-5">
-          <div className="flex items-center gap-2">
-            {change == null ? null : (
-              <span className={`inline-flex items-center gap-1 rounded-sm px-2.5 py-1 text-sm font-semibold ring-1 ring-black/5 ${accent}`}>
-                <TrendingUp className="h-3.5 w-3.5" strokeWidth={2.5} />
-                {change}%
-              </span>
-            )}
-            <span className="text-sm text-[#717171]">{hint || 'Last 30 days'}</span>
-          </div>
-
-          <div className="hidden items-end gap-0.5 sm:flex" aria-hidden="true">
-            {[38, 52, 44, 60, 48, 64, 56].map((height, index) => (
-              <span
-                key={index}
-                className={`w-1 rounded-full bg-gradient-to-t ${bar} opacity-40 transition-opacity duration-300 group-hover:opacity-70`}
-                style={{ height: `${height * 0.22}px` }}
-              />
-            ))}
-          </div>
-        </div>
+        <p className="mt-0.5 truncate text-xs text-[#8B92A5]">{hint || 'Last 30 days'}</p>
       </div>
     </article>
   );

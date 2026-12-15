@@ -36,9 +36,13 @@ import SuccessStoriesPage from "./pages/SuccessStoriesPage";
 import SuccessStoryDetailPage from "./pages/SuccessStoryDetailPage";
 import WebinarsPage from "./pages/WebinarsPage";
 import CampaignsPage from "./pages/CampaignsPage";
+import BusinessProfilePage from "./pages/BusinessProfilePage";
+import ProfileAnalyticsPage from "./pages/ProfileAnalyticsPage";
+import ProfileLayout from "./pages/ProfileLayout";
 import DashboardPage from "./pages/DashboardPage";
 import CustomerEngagementLayout from "./layouts/CustomerEngagementLayout";
 import CustomerEngagementDashboardPage from "./pages/customer-engagement/CustomerEngagementDashboardPage";
+import CustomerEngagementSnapshotPage from "./pages/customer-engagement/CustomerEngagementSnapshotPage";
 import CustomerEngagementCustomersPage from "./pages/customer-engagement/CustomerEngagementCustomersPage";
 import CollectionCustomersPage from "./pages/customer-engagement/CollectionCustomersPage";
 import CollectionContactsPage from "./pages/customer-engagement/CollectionContactsPage";
@@ -130,6 +134,10 @@ function AppShell() {
             </Route>
             <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/profile" element={<ProfileLayout />}>
+              <Route index element={<BusinessProfilePage />} />
+              <Route path="analytics" element={<ProfileAnalyticsPage />} />
+            </Route>
             <Route path="/campaigns" element={<CampaignsLayout />}>
               <Route index element={<CampaignsHomePage />} />
               <Route path="management" element={<CampaignManagementPage />} />
@@ -174,6 +182,10 @@ function AppShell() {
               <Route
                 path="dashboard"
                 element={<CustomerEngagementDashboardPage />}
+              />
+              <Route
+                path="snapshot"
+                element={<CustomerEngagementSnapshotPage />}
               />
               <Route
                 path="customers"
