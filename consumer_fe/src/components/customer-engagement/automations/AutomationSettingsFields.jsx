@@ -1,7 +1,6 @@
 import { ErrorMessage, Field, useFormikContext } from 'formik';
-import { AlertCircle, ChevronDown, CircleHelp, Upload } from 'lucide-react';
+import { AlertCircle, ChevronDown, CircleHelp } from 'lucide-react';
 import { clsx } from 'clsx';
-import UploadMediaPreview from './UploadMediaPreview';
 
 export function SettingsFieldError({ name }) {
   return (
@@ -50,40 +49,6 @@ export function SettingsLabel({ htmlFor, children, optional = false, help }) {
       <SettingsHelp text={help} />
     </label>
   );
-}
-
-function formatFileSize(bytes) {
-  if (!bytes && bytes !== 0) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function assignUploadFields(setFieldValue, {
-  nameKey,
-  previewKey,
-  sizeKey,
-  bytesKey,
-  mimeKey,
-  file,
-  previousPreviewUrl,
-}) {
-  if (previousPreviewUrl) URL.revokeObjectURL(previousPreviewUrl);
-
-  if (!file) {
-    setFieldValue(nameKey, '');
-    setFieldValue(previewKey, '');
-    setFieldValue(sizeKey, '');
-    if (bytesKey) setFieldValue(bytesKey, 0);
-    if (mimeKey) setFieldValue(mimeKey, '');
-    return;
-  }
-
-  setFieldValue(nameKey, file.name);
-  setFieldValue(previewKey, URL.createObjectURL(file));
-  setFieldValue(sizeKey, formatFileSize(file.size));
-  if (bytesKey) setFieldValue(bytesKey, file.size);
-  if (mimeKey) setFieldValue(mimeKey, file.type || '');
 }
 
 export function SettingsTextField({
@@ -198,104 +163,6 @@ export function SettingsTextArea({
             : 'border-[#E4E4E7] focus:border-primary/40',
         )}
       />
-      <SettingsFieldError name={name} />
-    </div>
-  );
-}
-
-export function SettingsUploadField({
-  id,
-  name,
-  label,
-  optional = false,
-  accept = 'image/*,video/*',
-  help,
-  previewKey,
-  sizeKey,
-  bytesKey,
-  mimeKey,
-  sizeGuide,
-  attachmentType = 'image',
-}) {
-  const { values, setFieldValue, errors, touched } = useFormikContext();
-  const hasError = Boolean(touched[name] && errors[name]);
-  const fileName = values[name];
-  const previewUrl = previewKey ? values[previewKey] : '';
-  const fileSize = sizeKey ? values[sizeKey] : '';
-  const fileBytes = bytesKey ? values[bytesKey] || 0 : 0;
-  const mimeType = mimeKey ? values[mimeKey] : '';
-
-  const applyFile = (file) => {
-    assignUploadFields(setFieldValue, {
-      nameKey: name,
-      previewKey,
-      sizeKey,
-      bytesKey,
-      mimeKey,
-      file,
-      previousPreviewUrl: previewUrl,
-    });
-  };
-
-  return (
-    <div className="flex h-full flex-col">
-      <SettingsLabel htmlFor={id} optional={optional} help={help}>
-        {label}
-      </SettingsLabel>
-
-      {previewUrl ? (
-        <>
-          <UploadMediaPreview
-            previewUrl={previewUrl}
-            fileName={fileName}
-            fileSizeLabel={fileSize}
-            fileBytes={fileBytes}
-            mimeType={mimeType}
-            attachmentType={attachmentType}
-            replaceInputId={id}
-            onRemove={() => {
-              applyFile(null);
-              const input = document.getElementById(id);
-              if (input) input.value = '';
-            }}
-          />
-          <input
-            id={id}
-            type="file"
-            accept={accept}
-            className="sr-only"
-            onChange={(event) => applyFile(event.target.files?.[0] || null)}
-          />
-        </>
-      ) : (
-        <label
-          htmlFor={id}
-          className={clsx(
-            'flex min-h-[9.5rem] flex-1 cursor-pointer flex-col items-center justify-center rounded-sm border border-dashed px-4 py-5 text-center transition-colors',
-            hasError
-              ? 'border-[#E5484D] bg-[#FFF5F5]'
-              : 'border-[#D4D8E4] bg-[#FAFBFC] hover:border-primary/35 hover:bg-[#F7F8FF]',
-          )}
-        >
-          <input
-            id={id}
-            type="file"
-            accept={accept}
-            className="sr-only"
-            onChange={(event) => applyFile(event.target.files?.[0] || null)}
-          />
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#EDE8F8] text-primary">
-            <Upload className="h-4 w-4" strokeWidth={2} />
-          </span>
-          <p className="mt-3 text-sm font-semibold text-[#0B1354]">Images, Video</p>
-          <p className="mt-1 text-xs text-[#717171]">Click to upload</p>
-          {sizeGuide ? (
-            <p className="mt-3 max-w-[16rem] text-[11px] leading-relaxed text-[#717171]">
-              Recommended {sizeGuide.dimensions} · Max {sizeGuide.maxSize} · {sizeGuide.formats}
-            </p>
-          ) : null}
-        </label>
-      )}
       <SettingsFieldError name={name} />
     </div>
   );
