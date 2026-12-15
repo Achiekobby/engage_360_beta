@@ -28,7 +28,7 @@ export const CUSTOMERS_PAGE_METRICS = [
   },
   {
     id: 'total',
-    label: 'Total Customers',
+    label: 'Total Customers(Overall)',
     value: '0',
     change: 0.0,
     icon: 'users',

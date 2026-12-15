@@ -1,63 +1,67 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Reveal, StaggerItem, StaggerReveal } from '../../components/motion';
-import MetricCard from '../../components/customer-engagement/dashboard/MetricCard';
-import CustomersPageHeader from '../../components/customer-engagement/customers/CustomersPageHeader';
-import CustomersToolbar from '../../components/customer-engagement/customers/CustomersToolbar';
-import CategoriesView from '../../components/customer-engagement/customers/CategoriesView';
-import CollectionsView from '../../components/customer-engagement/customers/CollectionsView';
-import { FolderOpen, Trash2 } from 'lucide-react';
-import CreateCustomerCategoryDrawer from '../../components/customer-engagement/customers/CreateCustomerCategoryDrawer';
-import AddCollectionDrawer from '../../components/customer-engagement/customers/AddCollectionDrawer';
-import ActionConfirmModal from '../../components/customer-engagement/customers/ActionConfirmModal';
-import OnboardCustomerDrawer from '../../components/customer-engagement/customers/OnboardCustomerDrawer';
-import { readCollectionColumns } from '../../services/customer-engagement/collectionColumns';
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Reveal, StaggerItem, StaggerReveal } from "../../components/motion";
+import MetricCard from "../../components/customer-engagement/dashboard/MetricCard";
+import { CUSTOMER_ENGAGEMENT_BASE } from "../../components/customer-engagement/customerEngagementNavData";
+import CustomersPageHeader from "../../components/customer-engagement/customers/CustomersPageHeader";
+import CustomersToolbar from "../../components/customer-engagement/customers/CustomersToolbar";
+import CategoriesView from "../../components/customer-engagement/customers/CategoriesView";
+import CollectionsView from "../../components/customer-engagement/customers/CollectionsView";
+import { FolderOpen, Trash2 } from "lucide-react";
+import CreateCustomerCategoryDrawer from "../../components/customer-engagement/customers/CreateCustomerCategoryDrawer";
+import AddCollectionDrawer from "../../components/customer-engagement/customers/AddCollectionDrawer";
+import ActionConfirmModal from "../../components/customer-engagement/customers/ActionConfirmModal";
+import OnboardCustomerDrawer from "../../components/customer-engagement/customers/OnboardCustomerDrawer";
+import { readCollectionColumns } from "../../services/customer-engagement/collectionColumns";
 import SuccessModal, {
   CATEGORY_CREATED_SUCCESS,
   COLLECTION_CREATED_SUCCESS,
-} from '../../components/customer-engagement/customers/SuccessModal';
+} from "../../components/customer-engagement/customers/SuccessModal";
 import {
   CUSTOMERS_PAGE_METRICS,
   createCollectionEntry,
   individualContactCount,
   mapCategoryFromApi,
   mapCollectionFromApi,
-} from '../../components/customer-engagement/customers/customersData';
+} from "../../components/customer-engagement/customers/customersData";
 import {
   createCategory,
   deleteCategory,
   invalidateCategoriesCache,
   updateCategory,
-} from '../../services/customer-engagement/categories';
+} from "../../services/customer-engagement/categories";
 import {
   createCollection,
   deleteCollection,
   updateCollection,
-} from '../../services/customer-engagement/collections';
+} from "../../services/customer-engagement/collections";
 import {
   CUSTOMER_CATEGORIES_QUERY_KEY,
   useCustomerCategories,
   useCustomerCategoriesClient,
-} from '../../hooks/useCustomerCategories';
+} from "../../hooks/useCustomerCategories";
 import {
   CATEGORY_COLLECTIONS_QUERY_KEY,
   useAllCollections,
   useCategoryCollections,
-} from '../../hooks/useCategoryCollections';
+} from "../../hooks/useCategoryCollections";
 import {
   invalidateContactStatistics,
   useContactStatistics,
-} from '../../hooks/useContactStatistics';
-import { invalidateCollectionContacts } from '../../hooks/useCollectionContacts';
+} from "../../hooks/useContactStatistics";
+import { invalidateCollectionContacts } from "../../hooks/useCollectionContacts";
 import {
   COLLECTION_UPLOADS_QUERY_KEY,
   listCollectionUploads,
-} from '../../services/customer-engagement/contactImport';
-import { addContact, listCollectionContacts } from '../../services/customer-engagement/contacts';
-import { invalidateCollectionUploads } from '../../hooks/useCollectionUploads';
-import { useAppDispatch } from '../../store/hooks';
-import { notifyError, notifySuccess } from '../../utils/toast';
+} from "../../services/customer-engagement/contactImport";
+import {
+  addContact,
+  listCollectionContacts,
+} from "../../services/customer-engagement/contacts";
+import { invalidateCollectionUploads } from "../../hooks/useCollectionUploads";
+import { useAppDispatch } from "../../store/hooks";
+import { notifyError, notifySuccess } from "../../utils/toast";
 
 function growthFromCreatedAt(values) {
   const now = new Date();
@@ -70,12 +74,16 @@ function growthFromCreatedAt(values) {
     const created = new Date(value);
     if (Number.isNaN(created.getTime())) return;
     if (created >= currentStart) currentMonth += 1;
-    else if (created >= previousStart && created < currentStart) previousMonth += 1;
+    else if (created >= previousStart && created < currentStart)
+      previousMonth += 1;
   });
 
-  const growthRate = previousMonth <= 0
-    ? (currentMonth > 0 ? 100 : 0)
-    : ((currentMonth - previousMonth) / previousMonth) * 100;
+  const growthRate =
+    previousMonth <= 0
+      ? currentMonth > 0
+        ? 100
+        : 0
+      : ((currentMonth - previousMonth) / previousMonth) * 100;
 
   return { currentMonth, previousMonth, growthRate };
 }
@@ -96,8 +104,8 @@ export default function CustomerEngagementCustomersPage() {
     isError,
   } = useCustomerCategories();
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState('table');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [viewMode, setViewMode] = useState("table");
   const [categoryDrawerOpen, setCategoryDrawerOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
   const [categoryToDelete, setCategoryToDelete] = useState(null);
@@ -107,7 +115,9 @@ export default function CustomerEngagementCustomersPage() {
   const [isDeletingCollection, setIsDeletingCollection] = useState(false);
   const [collectionDrawerOpen, setCollectionDrawerOpen] = useState(false);
   const [successModal, setSuccessModal] = useState(null);
-  const [activeCategoryId, setActiveCategoryId] = useState(location.state?.categoryId ?? null);
+  const [activeCategoryId, setActiveCategoryId] = useState(
+    location.state?.categoryId ?? null,
+  );
   const [pendingCategory, setPendingCategory] = useState(null);
   const [lastCreatedCollection, setLastCreatedCollection] = useState(null);
   const [customerCollection, setCustomerCollection] = useState(null);
@@ -117,13 +127,15 @@ export default function CustomerEngagementCustomersPage() {
   }, [location.state?.categoryId]);
 
   const categoriesError = !token
-    ? 'Sign in to load your customer categories.'
+    ? "Sign in to load your customer categories."
     : isError
-      ? error?.message || 'Could not load categories.'
-      : '';
+      ? error?.message || "Could not load categories."
+      : "";
 
   const activeCategory = useMemo(
-    () => categories.find((item) => String(item.id) === String(activeCategoryId)) || null,
+    () =>
+      categories.find((item) => String(item.id) === String(activeCategoryId)) ||
+      null,
     [categories, activeCategoryId],
   );
 
@@ -137,14 +149,23 @@ export default function CustomerEngagementCustomersPage() {
   } = useCategoryCollections(activeCategoryId, activeCategory);
 
   const collectionsErrorMessage = collectionsIsError
-    ? collectionsError?.message || 'Could not load collections.'
-    : '';
+    ? collectionsError?.message || "Could not load collections."
+    : "";
 
-  const collectionsWithFiles = collections.filter((collection) => Number(collection.fileCount) > 0);
-  const uploadedContactCountKey = collectionsWithFiles.map((collection) => String(collection.id)).join(',');
+  const collectionsWithFiles = collections.filter(
+    (collection) => Number(collection.fileCount) > 0,
+  );
+  const uploadedContactCountKey = collectionsWithFiles
+    .map((collection) => String(collection.id))
+    .join(",");
 
   const uploadedContactCounts = useQuery({
-    queryKey: ['upload-file-counts', String(activeCategoryId || 'none'), uploadedContactCountKey, token || 'guest'],
+    queryKey: [
+      "upload-file-counts",
+      String(activeCategoryId || "none"),
+      uploadedContactCountKey,
+      token || "guest",
+    ],
     enabled: Boolean(token && activeCategory && uploadedContactCountKey),
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 30,
@@ -156,9 +177,14 @@ export default function CustomerEngagementCustomersPage() {
       const counts = {};
       for (const collection of collectionsWithFiles) {
         const uploads = await queryClient.fetchQuery({
-          queryKey: [...COLLECTION_UPLOADS_QUERY_KEY, String(collection.id), token || 'guest'],
+          queryKey: [
+            ...COLLECTION_UPLOADS_QUERY_KEY,
+            String(collection.id),
+            token || "guest",
+          ],
           staleTime: 1000 * 60 * 5,
-          queryFn: () => listCollectionUploads(collection.id, { token, tokenType }),
+          queryFn: () =>
+            listCollectionUploads(collection.id, { token, tokenType }),
         });
         counts[String(collection.id)] = (uploads || []).reduce(
           (sum, upload) => sum + (Number(upload.successCount) || 0),
@@ -184,12 +210,18 @@ export default function CustomerEngagementCustomersPage() {
   }, [categories, collections.length, activeCategoryId]);
 
   const { statistics } = useContactStatistics();
-  const { collections: allCollections, isLoading: allCollectionsLoading } = useAllCollections(categories);
-  const libraryReady = Boolean(token) && !categoriesLoading && (categories.length === 0 || !allCollectionsLoading);
-  const libraryKey = allCollections.map((collection) => String(collection.id)).join(',');
+  const { collections: allCollections, isLoading: allCollectionsLoading } =
+    useAllCollections(categories);
+  const libraryReady =
+    Boolean(token) &&
+    !categoriesLoading &&
+    (categories.length === 0 || !allCollectionsLoading);
+  const libraryKey = allCollections
+    .map((collection) => String(collection.id))
+    .join(",");
 
   const libraryStats = useQuery({
-    queryKey: ['customer-library-stats', libraryKey, token || 'guest'],
+    queryKey: ["customer-library-stats", libraryKey, token || "guest"],
     enabled: libraryReady,
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 30,
@@ -207,11 +239,18 @@ export default function CustomerEngagementCustomersPage() {
 
         try {
           const uploads = await queryClient.fetchQuery({
-            queryKey: [...COLLECTION_UPLOADS_QUERY_KEY, String(collection.id), token || 'guest'],
+            queryKey: [
+              ...COLLECTION_UPLOADS_QUERY_KEY,
+              String(collection.id),
+              token || "guest",
+            ],
             staleTime: 1000 * 60 * 5,
-            queryFn: () => listCollectionUploads(collection.id, { token, tokenType }),
+            queryFn: () =>
+              listCollectionUploads(collection.id, { token, tokenType }),
           });
-          uploadFiles += Number.isFinite(uploads?.total) ? uploads.total : (uploads || []).length;
+          uploadFiles += Number.isFinite(uploads?.total)
+            ? uploads.total
+            : (uploads || []).length;
         } catch (uploadError) {
           if (uploadError?.status === 429) break;
         }
@@ -248,52 +287,64 @@ export default function CustomerEngagementCustomersPage() {
     },
   });
 
-  const refreshStatistics = () => Promise.all([
-    invalidateContactStatistics(queryClient),
-    queryClient.invalidateQueries({ queryKey: ['customer-library-stats'] }),
-  ]);
+  const refreshStatistics = () =>
+    Promise.all([
+      invalidateContactStatistics(queryClient),
+      queryClient.invalidateQueries({ queryKey: ["customer-library-stats"] }),
+    ]);
 
   const pageMetrics = useMemo(() => {
-    const categoriesReady = categories.length > 0 || (Boolean(token) && !categoriesLoading && !isError);
-    const filesReady = libraryReady && !libraryStats.isPending && !libraryStats.isError;
+    const categoriesReady =
+      categories.length > 0 ||
+      (Boolean(token) && !categoriesLoading && !isError);
+    const filesReady =
+      libraryReady && !libraryStats.isPending && !libraryStats.isError;
     const growth = libraryStats.data?.growth;
     const growthRate = growth?.growthRate;
-    const growthValue = growthRate == null || Number.isNaN(growthRate)
-      ? '—'
-      : `${Number.isInteger(growthRate) ? growthRate : growthRate.toFixed(1)}%`;
-    const count = (value) => (statistics ? Number(value || 0).toLocaleString() : '—');
+    const growthValue =
+      growthRate == null || Number.isNaN(growthRate)
+        ? "—"
+        : `${Number.isInteger(growthRate) ? growthRate : growthRate.toFixed(1)}%`;
+    const count = (value) =>
+      statistics ? Number(value || 0).toLocaleString() : "—";
 
     return CUSTOMERS_PAGE_METRICS.map((metric) => {
-      if (metric.id === 'categories') {
+      if (metric.id === "categories") {
         return {
           ...metric,
-          value: categoriesReady ? categories.length.toLocaleString() : '—',
+          value: categoriesReady ? categories.length.toLocaleString() : "—",
           change: null,
-          hint: categoriesReady ? 'All categories' : 'Loading…',
+          hint: categoriesReady ? "All categories" : "Loading…",
         };
       }
-      if (metric.id === 'files') {
+      if (metric.id === "files") {
         return {
           ...metric,
-          value: filesReady ? Number(libraryStats.data?.uploadFiles || 0).toLocaleString() : '—',
+          value: filesReady
+            ? Number(libraryStats.data?.uploadFiles || 0).toLocaleString()
+            : "—",
           change: null,
-          hint: filesReady ? 'All uploads' : 'Loading…',
+          hint: filesReady ? "All uploads" : "Loading…",
         };
       }
-      if (metric.id === 'growth') {
+      if (metric.id === "growth") {
         return {
           ...metric,
-          value: filesReady && growth ? growthValue : '—',
+          value: filesReady && growth ? growthValue : "—",
           change: null,
-          hint: !filesReady ? 'Loading…' : growth ? `${growth.currentMonth || 0} this month` : 'Monthly',
+          hint: !filesReady
+            ? "Loading…"
+            : growth
+              ? `${growth.currentMonth || 0} this month`
+              : "Monthly",
         };
       }
-      if (metric.id === 'total') {
+      if (metric.id === "total") {
         return {
           ...metric,
           value: count(statistics?.totalContacts),
           change: null,
-          hint: statistics ? 'All contacts' : 'Loading…',
+          hint: statistics ? "All contacts" : "Loading…",
         };
       }
       return { ...metric, change: null };
@@ -317,7 +368,7 @@ export default function CustomerEngagementCustomersPage() {
     return categories.filter(
       (category) =>
         category.name.toLowerCase().includes(query) ||
-        (category.description || '').toLowerCase().includes(query),
+        (category.description || "").toLowerCase().includes(query),
     );
   }, [categories, searchQuery]);
 
@@ -339,7 +390,12 @@ export default function CustomerEngagementCustomersPage() {
           ),
         };
       }),
-    [collections, uploadedContactCounts.data, uploadedContactCounts.isError, uploadedContactCounts.isPending],
+    [
+      collections,
+      uploadedContactCounts.data,
+      uploadedContactCounts.isError,
+      uploadedContactCounts.isPending,
+    ],
   );
 
   const filteredCollections = useMemo(() => {
@@ -352,18 +408,18 @@ export default function CustomerEngagementCustomersPage() {
   }, [collectionsWithIndividuals, searchQuery]);
 
   const openCategory = (category) => {
-    setSearchQuery('');
+    setSearchQuery("");
     setActiveCategoryId(category.id);
-    navigate('/customer-engagement/customers', {
+    navigate("/customer-engagement/customers", {
       replace: true,
       state: { categoryId: category.id },
     });
   };
 
   const closeCategory = () => {
-    setSearchQuery('');
+    setSearchQuery("");
     setActiveCategoryId(null);
-    navigate('/customer-engagement/customers', { replace: true, state: null });
+    navigate("/customer-engagement/customers", { replace: true, state: null });
   };
 
   const handleOpenCollectionDrawer = (category) => {
@@ -376,16 +432,18 @@ export default function CustomerEngagementCustomersPage() {
   const handleOpenEditCollection = (collection) => {
     if (!collection) return;
     const category =
-      categories.find((item) => String(item.id) === String(collection.categoryId)) ||
-      activeCategory;
+      categories.find(
+        (item) => String(item.id) === String(collection.categoryId),
+      ) || activeCategory;
     setEditingCollection(collection);
     setPendingCategory(category);
     setCollectionDrawerOpen(true);
   };
 
   const setCachedCategories = (updater) => {
-    queryClient.setQueryData([...CUSTOMER_CATEGORIES_QUERY_KEY, token || 'guest'], (prev = []) =>
-      typeof updater === 'function' ? updater(prev) : updater,
+    queryClient.setQueryData(
+      [...CUSTOMER_CATEGORIES_QUERY_KEY, token || "guest"],
+      (prev = []) => (typeof updater === "function" ? updater(prev) : updater),
     );
   };
 
@@ -401,7 +459,11 @@ export default function CustomerEngagementCustomersPage() {
         prev.map((item) => {
           if (String(item.id) !== String(customerCollection.id)) return item;
           const contacts = (Number(item.customersCountRaw) || 0) + 1;
-          return { ...item, customersCountRaw: contacts, customerCount: String(contacts) };
+          return {
+            ...item,
+            customersCountRaw: contacts,
+            customerCount: String(contacts),
+          };
         }),
       );
       setCachedCategories((prev) =>
@@ -415,14 +477,14 @@ export default function CustomerEngagementCustomersPage() {
       await refreshStatistics();
       setCustomerCollection(null);
       dispatch(
-        notifySuccess(result?.message || 'Contact added successfully.', {
-          title: 'Contact added',
+        notifySuccess(result?.message || "Contact added successfully.", {
+          title: "Contact added",
         }),
       );
     } catch (submitError) {
       dispatch(
-        notifyError(submitError?.message || 'Could not add this customer.', {
-          title: 'Add failed',
+        notifyError(submitError?.message || "Could not add this customer.", {
+          title: "Add failed",
         }),
       );
       throw submitError;
@@ -432,13 +494,17 @@ export default function CustomerEngagementCustomersPage() {
   const setCachedCollections = (updater) => {
     if (activeCategoryId == null) return;
     queryClient.setQueryData(
-      [...CATEGORY_COLLECTIONS_QUERY_KEY, String(activeCategoryId), token || 'guest'],
-      (prev = []) => (typeof updater === 'function' ? updater(prev) : updater),
+      [
+        ...CATEGORY_COLLECTIONS_QUERY_KEY,
+        String(activeCategoryId),
+        token || "guest",
+      ],
+      (prev = []) => (typeof updater === "function" ? updater(prev) : updater),
     );
   };
 
   const handleSaveCategory = async ({ name, description }) => {
-    const trimmedName = String(name || '').trim();
+    const trimmedName = String(name || "").trim();
     if (!trimmedName) return;
 
     const editingId = editingCategory?.id;
@@ -447,23 +513,23 @@ export default function CustomerEngagementCustomersPage() {
     const exists = categories.some(
       (item) =>
         item.name.toLowerCase() === trimmedName.toLowerCase() &&
-        String(item.id) !== String(editingId || ''),
+        String(item.id) !== String(editingId || ""),
     );
     if (exists) {
-      const saveError = new Error('A category with this name already exists.');
+      const saveError = new Error("A category with this name already exists.");
       dispatch(
         notifyError(saveError.message, {
-          title: isEdit ? 'Category not updated' : 'Category not created',
+          title: isEdit ? "Category not updated" : "Category not created",
         }),
       );
       throw saveError;
     }
 
     if (!token) {
-      const saveError = new Error('Sign in to manage customer categories.');
+      const saveError = new Error("Sign in to manage customer categories.");
       dispatch(
         notifyError(saveError.message, {
-          title: isEdit ? 'Category not updated' : 'Category not created',
+          title: isEdit ? "Category not updated" : "Category not created",
         }),
       );
       throw saveError;
@@ -477,7 +543,9 @@ export default function CustomerEngagementCustomersPage() {
           { token, tokenType },
         );
         const payload =
-          result?.data && typeof result.data === 'object' && !Array.isArray(result.data)
+          result?.data &&
+          typeof result.data === "object" &&
+          !Array.isArray(result.data)
             ? result.data
             : {
                 ...editingCategory,
@@ -493,7 +561,7 @@ export default function CustomerEngagementCustomersPage() {
           ...mapCategoryFromApi(payload, styleIndex),
           id: editingId,
           name: payload.name || trimmedName,
-          description: payload.description || description || '',
+          description: payload.description || description || "",
           collectionsCount:
             Number(
               payload.collections_count ??
@@ -502,24 +570,36 @@ export default function CustomerEngagementCustomersPage() {
             ) || 0,
           contactsCount:
             Number(
-              payload.contacts_count ?? payload.contactsCount ?? editingCategory.contactsCount,
+              payload.contacts_count ??
+                payload.contactsCount ??
+                editingCategory.contactsCount,
             ) || 0,
         };
 
         setCachedCategories((prev) =>
-          prev.map((item) => (String(item.id) === String(editingId) ? { ...item, ...updated } : item)),
+          prev.map((item) =>
+            String(item.id) === String(editingId)
+              ? { ...item, ...updated }
+              : item,
+          ),
         );
         if (String(activeCategoryId) === String(editingId)) {
           setActiveCategoryId(editingId);
         }
-        if (pendingCategory && String(pendingCategory.id) === String(editingId)) {
+        if (
+          pendingCategory &&
+          String(pendingCategory.id) === String(editingId)
+        ) {
           setPendingCategory(updated);
         }
         await refreshStatistics();
         dispatch(
-          notifySuccess(result?.message || 'Customer category updated successfully.', {
-            title: 'Category updated',
-          }),
+          notifySuccess(
+            result?.message || "Customer category updated successfully.",
+            {
+              title: "Category updated",
+            },
+          ),
         );
         setEditingCategory(null);
         return;
@@ -530,7 +610,9 @@ export default function CustomerEngagementCustomersPage() {
         { token, tokenType },
       );
       const payload =
-        result?.data && typeof result.data === 'object' && !Array.isArray(result.data)
+        result?.data &&
+        typeof result.data === "object" &&
+        !Array.isArray(result.data)
           ? result.data
           : {
               name: trimmedName,
@@ -542,29 +624,32 @@ export default function CustomerEngagementCustomersPage() {
       const category = {
         ...created,
         name: created.name || trimmedName,
-        description: created.description || description || '',
+        description: created.description || description || "",
         collectionsCount: created.collectionsCount || 0,
       };
 
       setCachedCategories((prev) => [...prev, category]);
-      setSearchQuery('');
+      setSearchQuery("");
       setActiveCategoryId(category.id);
       setPendingCategory(category);
-      navigate('/customer-engagement/customers', {
+      navigate("/customer-engagement/customers", {
         replace: true,
         state: { categoryId: category.id },
       });
       await refreshStatistics();
       dispatch(
-        notifySuccess(result?.message || 'Customer category created successfully.', {
-          title: 'Category created',
-        }),
+        notifySuccess(
+          result?.message || "Customer category created successfully.",
+          {
+            title: "Category created",
+          },
+        ),
       );
-      setSuccessModal('category');
+      setSuccessModal("category");
     } catch (saveError) {
       dispatch(
-        notifyError(saveError?.message || 'Could not save the category.', {
-          title: isEdit ? 'Category not updated' : 'Category not created',
+        notifyError(saveError?.message || "Could not save the category.", {
+          title: isEdit ? "Category not updated" : "Category not created",
         }),
       );
       throw saveError;
@@ -576,8 +661,8 @@ export default function CustomerEngagementCustomersPage() {
 
     if (!token) {
       dispatch(
-        notifyError('Sign in to delete a customer category.', {
-          title: 'Category not deleted',
+        notifyError("Sign in to delete a customer category.", {
+          title: "Category not deleted",
         }),
       );
       return;
@@ -605,15 +690,19 @@ export default function CustomerEngagementCustomersPage() {
       }
       await refreshStatistics();
       dispatch(
-        notifySuccess(result?.message || 'Category and associated records archived successfully.', {
-          title: 'Category archived',
-        }),
+        notifySuccess(
+          result?.message ||
+            "Category and associated records archived successfully.",
+          {
+            title: "Category archived",
+          },
+        ),
       );
       setCategoryToDelete(null);
     } catch (deleteError) {
       dispatch(
-        notifyError(deleteError?.message || 'Could not delete the category.', {
-          title: 'Category not deleted',
+        notifyError(deleteError?.message || "Could not delete the category.", {
+          title: "Category not deleted",
         }),
       );
     } finally {
@@ -625,7 +714,7 @@ export default function CustomerEngagementCustomersPage() {
     const editing = collectionBeingEdited || editingCollection;
     const isEdit = Boolean(editing?.id);
     const category = pendingCategory || activeCategory;
-    const trimmedName = String(name || '').trim();
+    const trimmedName = String(name || "").trim();
     if (!trimmedName) return;
     if (!isEdit && !category?.id) return;
 
@@ -635,10 +724,12 @@ export default function CustomerEngagementCustomersPage() {
         (!isEdit || String(item.id) !== String(editing.id)),
     );
     if (exists) {
-      const saveError = new Error('A collection with this name already exists in this category.');
+      const saveError = new Error(
+        "A collection with this name already exists in this category.",
+      );
       dispatch(
         notifyError(saveError.message, {
-          title: isEdit ? 'Collection not updated' : 'Collection not created',
+          title: isEdit ? "Collection not updated" : "Collection not created",
         }),
       );
       throw saveError;
@@ -646,11 +737,13 @@ export default function CustomerEngagementCustomersPage() {
 
     if (!token) {
       const saveError = new Error(
-        isEdit ? 'Sign in to update a collection.' : 'Sign in to create a collection.',
+        isEdit
+          ? "Sign in to update a collection."
+          : "Sign in to create a collection.",
       );
       dispatch(
         notifyError(saveError.message, {
-          title: isEdit ? 'Collection not updated' : 'Collection not created',
+          title: isEdit ? "Collection not updated" : "Collection not created",
         }),
       );
       throw saveError;
@@ -665,7 +758,9 @@ export default function CustomerEngagementCustomersPage() {
           { token, tokenType },
         );
         const payload =
-          result?.data && typeof result.data === 'object' && !Array.isArray(result.data)
+          result?.data &&
+          typeof result.data === "object" &&
+          !Array.isArray(result.data)
             ? result.data
             : {
                 ...editing,
@@ -674,7 +769,9 @@ export default function CustomerEngagementCustomersPage() {
               };
         const styleIndex = Math.max(
           0,
-          collections.findIndex((item) => String(item.id) === String(editing.id)),
+          collections.findIndex(
+            (item) => String(item.id) === String(editing.id),
+          ),
         );
         const fallbackCategory =
           categories.find((item) => String(item.id) === String(categoryId)) ||
@@ -704,14 +801,18 @@ export default function CustomerEngagementCustomersPage() {
         };
 
         setCachedCollections((prev) =>
-          prev.map((item) => (String(item.id) === String(editing.id) ? { ...item, ...updated } : item)),
+          prev.map((item) =>
+            String(item.id) === String(editing.id)
+              ? { ...item, ...updated }
+              : item,
+          ),
         );
         setEditingCollection(null);
         setPendingCategory(null);
         await refreshStatistics();
         dispatch(
-          notifySuccess(result?.message || 'Collection updated successfully.', {
-            title: 'Collection updated',
+          notifySuccess(result?.message || "Collection updated successfully.", {
+            title: "Collection updated",
           }),
         );
         return;
@@ -722,7 +823,9 @@ export default function CustomerEngagementCustomersPage() {
         { token, tokenType },
       );
       const payload =
-        result?.data && typeof result.data === 'object' && !Array.isArray(result.data)
+        result?.data &&
+        typeof result.data === "object" &&
+        !Array.isArray(result.data)
           ? result.data
           : {
               name: trimmedName,
@@ -732,7 +835,11 @@ export default function CustomerEngagementCustomersPage() {
               created_at: new Date().toISOString(),
             };
 
-      const mapped = mapCollectionFromApi(payload, collections.length, category);
+      const mapped = mapCollectionFromApi(
+        payload,
+        collections.length,
+        category,
+      );
       const newCollection = {
         ...mapped,
         name: mapped.name || trimmedName,
@@ -762,18 +869,20 @@ export default function CustomerEngagementCustomersPage() {
       setPendingCategory(null);
       await refreshStatistics();
       dispatch(
-        notifySuccess(result?.message || 'Collection created successfully.', {
-          title: 'Collection created',
+        notifySuccess(result?.message || "Collection created successfully.", {
+          title: "Collection created",
         }),
       );
-      setSuccessModal('collection');
+      setSuccessModal("collection");
     } catch (saveError) {
       dispatch(
         notifyError(
           saveError?.message ||
-            (isEdit ? 'Could not update the collection.' : 'Could not create the collection.'),
+            (isEdit
+              ? "Could not update the collection."
+              : "Could not create the collection."),
           {
-            title: isEdit ? 'Collection not updated' : 'Collection not created',
+            title: isEdit ? "Collection not updated" : "Collection not created",
           },
         ),
       );
@@ -786,8 +895,8 @@ export default function CustomerEngagementCustomersPage() {
 
     if (!token) {
       dispatch(
-        notifyError('Sign in to archive a collection.', {
-          title: 'Collection not archived',
+        notifyError("Sign in to archive a collection.", {
+          title: "Collection not archived",
         }),
       );
       return;
@@ -807,7 +916,10 @@ export default function CustomerEngagementCustomersPage() {
             ? {
                 ...item,
                 collectionsCount: Math.max(0, (item.collectionsCount || 0) - 1),
-                contactsCount: Math.max(0, (item.contactsCount || 0) - removedContacts),
+                contactsCount: Math.max(
+                  0,
+                  (item.contactsCount || 0) - removedContacts,
+                ),
               }
             : item,
         ),
@@ -816,16 +928,19 @@ export default function CustomerEngagementCustomersPage() {
       await invalidateCollectionContacts(queryClient, deletedId);
       await refreshStatistics();
       dispatch(
-        notifySuccess(result?.message || 'Collection archived successfully.', {
-          title: 'Collection archived',
+        notifySuccess(result?.message || "Collection archived successfully.", {
+          title: "Collection archived",
         }),
       );
       setCollectionToDelete(null);
     } catch (deleteError) {
       dispatch(
-        notifyError(deleteError?.message || 'Could not archive the collection.', {
-          title: 'Collection not archived',
-        }),
+        notifyError(
+          deleteError?.message || "Could not archive the collection.",
+          {
+            title: "Collection not archived",
+          },
+        ),
       );
     } finally {
       setIsDeletingCollection(false);
@@ -850,7 +965,8 @@ export default function CustomerEngagementCustomersPage() {
   };
 
   const categoryForDrawer = pendingCategory || activeCategory;
-  const showCategoriesLoading = Boolean(token) && categoriesLoading && categories.length === 0;
+  const showCategoriesLoading =
+    Boolean(token) && categoriesLoading && categories.length === 0;
   const showCollectionsLoading =
     Boolean(activeCategory) && collectionsLoading && collections.length === 0;
 
@@ -866,7 +982,15 @@ export default function CustomerEngagementCustomersPage() {
             setCategoryDrawerOpen(true);
           }}
           onAddCollection={() => handleOpenCollectionDrawer(activeCategory)}
+          onViewAnalytics={() =>
+            navigate(`${CUSTOMER_ENGAGEMENT_BASE}/reports?tab=customer`, {
+              state: { backTo: `${CUSTOMER_ENGAGEMENT_BASE}/customers`, backLabel: "Customers" },
+            })
+          }
           onBack={closeCategory}
+          onBackToDashboard={() =>
+            navigate(`${CUSTOMER_ENGAGEMENT_BASE}/dashboard`)
+          }
         />
       </Reveal>
 
@@ -885,9 +1009,15 @@ export default function CustomerEngagementCustomersPage() {
         <CustomersToolbar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          resultCount={activeCategory ? filteredCollections.length : filteredCategories.length}
-          placeholder={activeCategory ? 'Search collections...' : 'Search categories...'}
-          resultNoun={activeCategory ? 'collection' : 'category'}
+          resultCount={
+            activeCategory
+              ? filteredCollections.length
+              : filteredCategories.length
+          }
+          placeholder={
+            activeCategory ? "Search collections..." : "Search categories..."
+          }
+          resultNoun={activeCategory ? "collection" : "category"}
           showCategoryFilter={false}
         />
       </Reveal>
@@ -901,7 +1031,7 @@ export default function CustomerEngagementCustomersPage() {
             disabled={isFetching}
             className="cursor-pointer rounded-sm border border-[#F5D0D0] bg-white px-3 py-2 text-sm font-semibold text-[#B42318] transition-colors hover:bg-[#FFF1F1] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isFetching ? 'Retrying...' : 'Try again'}
+            {isFetching ? "Retrying..." : "Try again"}
           </button>
         </div>
       ) : null}
@@ -915,7 +1045,7 @@ export default function CustomerEngagementCustomersPage() {
             disabled={collectionsFetching}
             className="cursor-pointer rounded-sm border border-[#F5D0D0] bg-white px-3 py-2 text-sm font-semibold text-[#B42318] transition-colors hover:bg-[#FFF1F1] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {collectionsFetching ? 'Retrying...' : 'Try again'}
+            {collectionsFetching ? "Retrying..." : "Try again"}
           </button>
         </div>
       ) : null}
@@ -924,7 +1054,9 @@ export default function CustomerEngagementCustomersPage() {
         {activeCategory ? (
           showCollectionsLoading ? (
             <div className="rounded-sm border border-[#EEF0F4] bg-white px-6 py-16 text-center shadow-[0_4px_20px_rgba(11,19,84,0.05)]">
-              <p className="text-sm font-semibold text-[#0B1354]">Loading collections...</p>
+              <p className="text-sm font-semibold text-[#0B1354]">
+                Loading collections...
+              </p>
               <p className="mt-1 text-sm text-[#717171]">
                 Fetching collections in {activeCategory.name}.
               </p>
@@ -940,22 +1072,32 @@ export default function CustomerEngagementCustomersPage() {
               onViewContacts={handleViewContacts}
               onAddCustomer={setCustomerCollection}
               onAddCollection={() => handleOpenCollectionDrawer(activeCategory)}
-              emptyTitle={searchQuery ? 'No collections found' : 'No collections in this category'}
+              emptyTitle={
+                searchQuery
+                  ? "No collections found"
+                  : "No collections in this category"
+              }
               emptyDescription={
                 searchQuery
-                  ? 'Try a different collection name in this category.'
-                  : 'Add a collection here. Contacts are uploaded and stored inside it.'
+                  ? "Try a different collection name in this category."
+                  : "Add a collection here. Contacts are uploaded and stored inside it."
               }
-              emptyActionLabel={searchQuery ? undefined : 'Add Collection'}
+              emptyActionLabel={searchQuery ? undefined : "Add Collection"}
               onEmptyAction={
-                searchQuery ? undefined : () => handleOpenCollectionDrawer(activeCategory)
+                searchQuery
+                  ? undefined
+                  : () => handleOpenCollectionDrawer(activeCategory)
               }
             />
           )
         ) : showCategoriesLoading ? (
           <div className="rounded-sm border border-[#EEF0F4] bg-white px-6 py-16 text-center shadow-[0_4px_20px_rgba(11,19,84,0.05)]">
-            <p className="text-sm font-semibold text-[#0B1354]">Loading categories...</p>
-            <p className="mt-1 text-sm text-[#717171]">Fetching your customer categories.</p>
+            <p className="text-sm font-semibold text-[#0B1354]">
+              Loading categories...
+            </p>
+            <p className="mt-1 text-sm text-[#717171]">
+              Fetching your customer categories.
+            </p>
           </div>
         ) : (
           <CategoriesView
@@ -989,12 +1131,16 @@ export default function CustomerEngagementCustomersPage() {
                 const collection = customerCollection;
                 setCustomerCollection(null);
                 navigate(`/customer-engagement/customers/${collection.id}`, {
-                  state: { collection, categoryId: collection.categoryId, openBulkImport: true },
+                  state: {
+                    collection,
+                    categoryId: collection.categoryId,
+                    openBulkImport: true,
+                  },
                 });
               }
             : undefined
         }
-        contextLabel={customerCollection?.name || ''}
+        contextLabel={customerCollection?.name || ""}
       />
 
       <CreateCustomerCategoryDrawer
@@ -1022,9 +1168,9 @@ export default function CustomerEngagementCustomersPage() {
         entityMeta={
           categoryToDelete
             ? `${categoryToDelete.collectionsCount || 0} collection${
-                (categoryToDelete.collectionsCount || 0) === 1 ? '' : 's'
+                (categoryToDelete.collectionsCount || 0) === 1 ? "" : "s"
               } · ${categoryToDelete.contactsCount || 0} contact${
-                (categoryToDelete.contactsCount || 0) === 1 ? '' : 's'
+                (categoryToDelete.contactsCount || 0) === 1 ? "" : "s"
               }`
             : undefined
         }
@@ -1048,8 +1194,8 @@ export default function CustomerEngagementCustomersPage() {
         entityLabel={collectionToDelete?.name}
         entityMeta={
           collectionToDelete
-            ? `${collectionToDelete.customerCount || '0'} customers · ${
-                collectionToDelete.category || 'Category'
+            ? `${collectionToDelete.customerCount || "0"} customers · ${
+                collectionToDelete.category || "Category"
               }`
             : undefined
         }
@@ -1062,7 +1208,9 @@ export default function CustomerEngagementCustomersPage() {
       <AddCollectionDrawer
         isOpen={collectionDrawerOpen}
         categoryName={
-          editingCollection?.category || categoryForDrawer?.name || activeCategory?.name
+          editingCollection?.category ||
+          categoryForDrawer?.name ||
+          activeCategory?.name
         }
         initialCollection={editingCollection}
         onClose={() => {
@@ -1074,7 +1222,7 @@ export default function CustomerEngagementCustomersPage() {
       />
 
       <SuccessModal
-        isOpen={successModal === 'category'}
+        isOpen={successModal === "category"}
         onClose={() => setSuccessModal(null)}
         {...CATEGORY_CREATED_SUCCESS}
         onAction={() => {
@@ -1084,20 +1232,23 @@ export default function CustomerEngagementCustomersPage() {
       />
 
       <SuccessModal
-        isOpen={successModal === 'collection'}
+        isOpen={successModal === "collection"}
         onClose={() => setSuccessModal(null)}
         {...COLLECTION_CREATED_SUCCESS}
         onAction={() => {
           setSuccessModal(null);
           if (!lastCreatedCollection) return;
 
-          navigate(`/customer-engagement/customers/${lastCreatedCollection.id}`, {
-            state: {
-              collection: lastCreatedCollection,
-              categoryId: lastCreatedCollection.categoryId,
-              openOnboard: true,
+          navigate(
+            `/customer-engagement/customers/${lastCreatedCollection.id}`,
+            {
+              state: {
+                collection: lastCreatedCollection,
+                categoryId: lastCreatedCollection.categoryId,
+                openOnboard: true,
+              },
             },
-          });
+          );
         }}
       />
     </main>

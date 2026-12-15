@@ -1,4 +1,4 @@
-import { FolderOpen, Layers, Plus } from 'lucide-react';
+import { ArrowLeft, BarChart3, FolderOpen, Layers, Plus } from 'lucide-react';
 import PageBackButton from './PageBackButton';
 
 export default function CustomersPageHeader({
@@ -7,7 +7,9 @@ export default function CustomersPageHeader({
   categoryCount = 0,
   onAddCategory,
   onAddCollection,
+  onViewAnalytics,
   onBack,
+  onBackToDashboard,
 }) {
   const insideCategory = Boolean(category);
 
@@ -78,14 +80,36 @@ export default function CustomersPageHeader({
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={onAddCategory}
-              className="inline-flex min-h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-sm bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(58,16,205,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#320EB8] hover:shadow-[0_8px_24px_rgba(58,16,205,0.32)] sm:w-auto"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2.5} />
-              Customer Category
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onViewAnalytics}
+                className="inline-flex min-h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#E4E4E7] bg-white px-4 py-2.5 text-sm font-semibold text-[#0B1354] transition-colors duration-200 hover:border-primary/30 hover:bg-[#F7F8FF] sm:w-auto"
+              >
+                <BarChart3 className="h-4 w-4" strokeWidth={2} />
+                View Analytics
+              </button>
+              <button
+                type="button"
+                onClick={onAddCategory}
+                className="inline-flex min-h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-sm bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(58,16,205,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#320EB8] hover:shadow-[0_8px_24px_rgba(58,16,205,0.32)] sm:w-auto"
+              >
+                <Plus className="h-4 w-4" strokeWidth={2.5} />
+                Customer Category
+              </button>
+              <button
+                type="button"
+                onClick={onBackToDashboard}
+                aria-label="Back to Dashboard"
+                title="Back to Dashboard"
+                className="group inline-flex min-h-11 w-full shrink-0 cursor-pointer items-center justify-center rounded-sm border border-[#E4E4E7] bg-[#FAFBFC] text-[#0B1354] transition-all duration-200 hover:border-primary hover:bg-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1354]/20 focus-visible:ring-offset-2 sm:w-11"
+              >
+                <ArrowLeft
+                  className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5"
+                  strokeWidth={2.25}
+                />
+              </button>
+            </>
           )}
         </div>
       </div>
